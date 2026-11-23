@@ -83,7 +83,7 @@ public class WorkerCollectorBodyController : MonoBehaviour, IWorkerCollectorTask
         {
             if (disabledAssignment.Target.Pickup != null
                 && disabledAssignment.Target.transform.parent == EffectiveCarryAnchor)
-                disabledAssignment.Target.Pickup.OnRelease(Vector2.zero);
+                disabledAssignment.Target.Pickup.ReleaseFromDeactivatingCarrier();
             disabledAssignment.Target.ReleaseClaim(disabledAssignment.Claim);
             disabledAssignment.DropOff?.ReleaseReservation(disabledAssignment.Reservation);
         }
@@ -645,8 +645,12 @@ public class WorkerCollectorBodyController : MonoBehaviour, IWorkerCollectorTask
         UnsubscribeTarget();
         if (currentAssignment != null && currentAssignment.Target != null
             && currentAssignment.Target.Pickup != null
-            && currentAssignment.Target.transform.parent == EffectiveCarryAnchor)
-            currentAssignment.Target.Pickup.OnRelease(Vector2.zero);
+            && currentAssignment.Target.transform.parent == EffectiveCarryAnchor) {
+            if (isActiveAndEnabled)
+                currentAssignment.Target.Pickup.OnRelease(Vector2.zero);
+            else
+                currentAssignment.Target.Pickup.ReleaseFromDeactivatingCarrier();
+        }
         currentAssignment?.Target?.ReleaseClaim(currentAssignment.Claim);
         currentAssignment?.DropOff?.ReleaseReservation(currentAssignment.Reservation);
         RestoreCargoCollisions();

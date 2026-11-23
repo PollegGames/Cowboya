@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public enum WorkerCollectorAssignmentFailure
 {
@@ -34,11 +35,17 @@ public sealed class WorkerCollectorMissionService : MonoBehaviour
     private static readonly Dictionary<int, bool> collectorRestPolicies =
         new Dictionary<int, bool>();
     private static WorkerCollectorMissionService instance;
+    // Set while the application quits or the scene owning the service unloads, so callbacks
+    // fired from OnDisable/OnDestroy never resurrect the singleton in a closing scene.
+    private static bool isQuitting;
+    private static bool serviceTornDown;
 
     private int nextMissionId;
     private WorkerCollectorAssignmentFailure lastReportedFailure;
 
     public static WorkerCollectorAssignmentFailure LastAssignmentFailure { get; private set; }
+
+    private static bool IsTearingDown => isQuitting || serviceTornDown;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticState()
@@ -49,13 +56,37 @@ public sealed class WorkerCollectorMissionService : MonoBehaviour
         collectorGarages.Clear();
         collectorRestPolicies.Clear();
         instance = null;
+        isQuitting = false;
+        serviceTornDown = false;
         LastAssignmentFailure = WorkerCollectorAssignmentFailure.None;
+        Application.quitting -= HandleApplicationQuitting;
+        Application.quitting += HandleApplicationQuitting;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+    }
+
+    private static void HandleApplicationQuitting() => isQuitting = true;
+
+    private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode) => serviceTornDown = false;
+
+    private void OnEnable()
+    {
+        if (instance == null || instance == this)
+            serviceTornDown = false;
+    }
+
+    private void OnDisable()
+    {
+        if (instance == this)
+            serviceTornDown = true;
     }
 
     private void OnDestroy()
     {
-        if (instance == this)
+        if (instance == this) {
             instance = null;
+            serviceTornDown = true;
+        }
     }
 
     public static void RegisterSource(WorkerCollectorWhiteCubeSourceProvider source)
@@ -105,7 +136,13 @@ public sealed class WorkerCollectorMissionService : MonoBehaviour
             LastAssignmentFailure = WorkerCollectorAssignmentFailure.CollectorUnavailable;
             return false;
         }
-        EnsureInstance();
+        // Teardown callbacks (garage OnDisable -> ReportDestinationUnavailable -> FindCube)
+        // must neither recreate the service nor report a level-design failure.
+        if (!EnsureInstance())
+        {
+            LastAssignmentFailure = WorkerCollectorAssignmentFailure.PipelineUnavailable;
+            return false;
+        }
         return instance.TryAssign(collector);
     }
 
@@ -134,7 +171,8 @@ public sealed class WorkerCollectorMissionService : MonoBehaviour
     /// <summary>Spawns the legacy static-scene collector with an explicit Garage assignment.</summary>
     public static GameObject SpawnStaticSceneCollector()
     {
-        EnsureInstance();
+        if (!EnsureInstance())
+            return null;
         RemoveMissingRegistrations();
         WorkerCollectorDropOffProvider garage = instance.preferredDropOff != null
                 && instance.preferredDropOff.isActiveAndEnabled
@@ -242,13 +280,20 @@ public sealed class WorkerCollectorMissionService : MonoBehaviour
         return replaced;
     }
 
-    private static void EnsureInstance()
+    /// <summary>
+    /// Finds or lazily creates the service. Returns false during teardown, when no new
+    /// object may be created in a closing scene.
+    /// </summary>
+    private static bool EnsureInstance()
     {
+        if (IsTearingDown)
+            return false;
         if (instance != null)
-            return;
+            return true;
         instance = FindFirstObjectByType<WorkerCollectorMissionService>();
         if (instance == null)
             instance = new GameObject(nameof(WorkerCollectorMissionService)).AddComponent<WorkerCollectorMissionService>();
+        return true;
     }
 
     private bool TryAssign(WorkerCollectorBodyController collector)

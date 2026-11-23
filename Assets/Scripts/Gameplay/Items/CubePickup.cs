@@ -68,6 +68,7 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     private bool wasStolen = false;
     private bool rigidAttachment;
     private RigidbodyInterpolation2D interpolationBeforeCarry;
+    private Transform pendingDetachParent;
 
     public event Action<CubePickup> OnGrabbed;
     public event Action<CubePickup> OnReleased;
@@ -92,6 +93,8 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
 
     private void FixedUpdate()
     {
+        FlushPendingDetach();
+
         if (joint == null || !joint.enabled || followTarget == null)
             return;
 
@@ -153,6 +156,7 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
         attached = true;
         rb.simulated = true;
 
+        pendingDetachParent = null;
         transform.SetParent(grabParent, true);
         SetFollowTarget(grabParent);
         ApplySortingOrder(heldSortingOrder);
@@ -219,11 +223,25 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
 
         followTarget = null;
         hasOverrideAttractPoint = false;
-        transform.SetParent(null, true);
+        DetachFromParent(false);
         ApplySortingOrder(idleSortingOrder);
     }
 
     public void OnRelease(Vector2 throwForce)
+    {
+        Release(false);
+    }
+
+    /// <summary>
+    /// Releases the cube from a carrier whose hierarchy is being deactivated or destroyed.
+    /// Unity rejects reparenting during that step, so the detach waits for the next physics tick.
+    /// </summary>
+    public void ReleaseFromDeactivatingCarrier()
+    {
+        Release(true);
+    }
+
+    private void Release(bool carrierDeactivating)
     {
         RestoreDynamicAttachment();
         attached = false;
@@ -232,10 +250,39 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
 
         followTarget = null;
         hasOverrideAttractPoint = false;
-        transform.SetParent(null, true);
+        DetachFromParent(carrierDeactivating);
 
         OnReleased?.Invoke(this);
         ApplySortingOrder(idleSortingOrder);
+    }
+
+    private void DetachFromParent(bool carrierDeactivating)
+    {
+        Transform parent = transform.parent;
+        if (parent == null)
+            return;
+
+        // Inside OnEnable/OnDisable of this hierarchy, SetParent logs an error and is ignored.
+        if (carrierDeactivating || !gameObject.activeInHierarchy || !parent.gameObject.activeInHierarchy)
+        {
+            pendingDetachParent = parent;
+            return;
+        }
+
+        pendingDetachParent = null;
+        transform.SetParent(null, true);
+    }
+
+    private void FlushPendingDetach()
+    {
+        if (pendingDetachParent == null)
+            return;
+
+        Transform parent = pendingDetachParent;
+        pendingDetachParent = null;
+        // Skip if something else (a grab, a garage slot) reparented the cube meanwhile.
+        if (!attached && transform.parent == parent)
+            transform.SetParent(null, true);
     }
 
     private void CacheSpriteRenderers()
