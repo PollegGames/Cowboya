@@ -21,6 +21,12 @@ public class LiftController : MonoBehaviour
     public float moveSpeed = 2f;
     public float waitAtTop = 1f;
 
+    [Header("Force Mode (no moving platform)")]
+    [Tooltip("If true, the platform stays in place and only shows the colour warning. Up lifts push riders with the shaft AreaEffector2D; down lifts open the floor and let gravity drop riders.")]
+    [SerializeField] private bool useForceInsteadOfPlatform = false;
+    [Tooltip("How long the up force stays on / the floor stays open. 0 = moveDistance / moveSpeed + waitAtTop.")]
+    [SerializeField] private float forceActiveDuration = 0f;
+
     [Header("Visual Warning Timings")]
     public float greenDelay = 0.5f;
     public float orangeDelay = 2f;
@@ -133,6 +139,14 @@ public class LiftController : MonoBehaviour
         currentState = LiftState.Moving;
         UpdateLight();
 
+        if (useForceInsteadOfPlatform)
+        {
+            yield return ForceSequence();
+            currentState = LiftState.Idle;
+            UpdateLight();
+            yield break;
+        }
+
         // Enable moving object for outbound movement
         SetMovingObjectActive(true);
 
@@ -156,6 +170,28 @@ public class LiftController : MonoBehaviour
 
         currentState = LiftState.Idle;
         UpdateLight();
+    }
+
+    /// <summary>
+    /// Platform stays put: up lifts enable the shaft force, down lifts open the floor so gravity takes over.
+    /// </summary>
+    private IEnumerator ForceSequence()
+    {
+        bool isUp = Vector2.Dot(moveDirection.normalized, Vector2.up) > 0.5f;
+        float duration = forceActiveDuration > 0f
+            ? forceActiveDuration
+            : (moveSpeed > 0f ? moveDistance / moveSpeed : 0f) + waitAtTop;
+
+        // Up: only the vertical shaft force. Down: gravity only (no shaft force, no lateral wall forces).
+        if (isUp && movingObject) movingObject.SetActive(true);
+        if (!isUp && floorCollider) floorCollider.enabled = false;
+
+        yield return new WaitForSeconds(duration);
+        onOutboundArrival?.Invoke();
+
+        SetMovingObjectActive(false);
+        if (floorCollider) floorCollider.enabled = true;
+        onReturnArrival?.Invoke();
     }
 
     private IEnumerator MoveLightTo(Vector3 target)
