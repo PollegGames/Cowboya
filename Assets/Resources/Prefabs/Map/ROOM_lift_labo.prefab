@@ -5508,6 +5508,7 @@ GameObject:
   - component: {fileID: 5599274295653672697}
   - component: {fileID: 1385877604773540660}
   - component: {fileID: 7683552223492604606}
+  - component: {fileID: 4419723058816271043}
   m_Layer: 3
   m_Name: LeftShaft
   m_TagString: Untagged
@@ -5620,7 +5621,7 @@ BoxCollider2D:
     serializedVersion: 2
     m_Bits: 4294967295
   m_IsTrigger: 1
-  m_UsedByEffector: 1
+  m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
@@ -5643,7 +5644,7 @@ AreaEffector2D:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3692312634765078896}
-  m_Enabled: 1
+  m_Enabled: 0
   m_UseColliderMask: 1
   m_ColliderMask:
     serializedVersion: 2
@@ -8643,3 +8644,20 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1763260918082279789, guid: 8cd3a9edb4f5be140bf1e06f6c703a10, type: 3}
   m_PrefabInstance: {fileID: 7738752451230857303}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4419723058816271043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3692312634765078896}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6714ef3f534e458b819a1e41a433004c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::LiftUpdraft2D
+  upAcceleration: 25
+  maxUpSpeed: 0
+  affectedLayers:
+    serializedVersion: 2
+    m_Bits: 192
