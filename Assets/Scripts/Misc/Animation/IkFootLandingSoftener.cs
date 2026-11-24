@@ -20,6 +20,9 @@ public sealed class IkFootLandingSoftener : MonoBehaviour {
     [SerializeField] private float groundOffset = 0f;
     [Tooltip("Height above the ground where the reshaping starts (rig units). The walk lifts the foot about 2.")]
     [SerializeField, Min(0.01f)] private float softZoneHeight = 0.9f;
+    [Tooltip("How much of the animated depth below the ground is kept. 0 = the foot stops at the ground, "
+        + "1 = original clip. The walk pushes the feet up to 0.6 below the ground, which kicks the body up.")]
+    [SerializeField, Range(0f, 1f)] private float belowGroundScale = 0.25f;
 
     [Header("Curve")]
     [Tooltip("0 = original descent, 1 = foot slows to a stop right before touching the ground.")]
@@ -83,6 +86,9 @@ public sealed class IkFootLandingSoftener : MonoBehaviour {
             if (height > 0f && height < softZoneHeight) {
                 float x = height / softZoneHeight;
                 animated.y = groundY + softZoneHeight * Reshape(x, descending[i]);
+            } else if (height < 0f) {
+                // Keep the foot from digging into the ground: the leg would extend and launch the body.
+                animated.y = groundY + height * belowGroundScale;
             }
 
             target.localPosition = animated;
