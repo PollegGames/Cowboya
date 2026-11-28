@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bc0d9a79c5af714d9234ec3c6b12eef, type: 3}
+  m_Name: RobotLootSettings
+  m_EditorClassIdentifier: Game::RobotLootSettings
+  gearPrefab: {fileID: 4533256984924992869, guid: 2a4fffbd2de8eb44194b9c1f0f06a3d2, type: 3}
+  minGears: 1
+  maxGears: 3
+  bossGearMultiplier: 5
+  batteryPrefab: {fileID: 4224148012328947793, guid: a455e3a3e4c55a54d944561508aa15c0, type: 3}
+  batteryDropChance: 0.07
+  upwardImpulse: {x: 1.5, y: 3}
+  horizontalImpulse: 1.5

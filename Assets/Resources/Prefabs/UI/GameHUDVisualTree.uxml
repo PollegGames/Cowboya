@@ -44,6 +44,7 @@
                 <engine:Label name="energyValueLabel" text="100" class="hud-value-label" />
             </engine:VisualElement>
             <engine:Label name="moralityLabel" text="Morality: 0" class="hud-label morality-group" />
+            <engine:Label name="gearsLabel" text="Gears: 0" class="hud-label" />
             <engine:Button name="pauseButton" text="Pause" class="hud-button pause-topright" />
         </engine:VisualElement>
         <engine:VisualElement class="hud-mainrow">
