@@ -26,6 +26,7 @@ public class GameUIViewModel : MonoBehaviour
     private Button restartButton;
     private Button mainMenuButton;
     private bool deathHandled;
+    private PlayerRunStats gearsRunStats;
 
     private void Awake()
     {
@@ -117,6 +118,7 @@ public class GameUIViewModel : MonoBehaviour
             UpdateEnergyBar();
             UpdateHealthBar();
             UpdateMoralityLabel();
+            BindGearsLabel();
 
             Debug.Log("Health and energy bars bound to PlayerStateController.");
             RefreshMinimapTexture();
@@ -177,6 +179,8 @@ public class GameUIViewModel : MonoBehaviour
         if (robotBehaviour != null && robotBehaviour.Stats != null)
         {
             float currentEnergy = robotBehaviour.Stats.CurrentEnergy;
+            // Max first: the battery machine raises it during the level.
+            ui.Q<EnergyBar>().maxEnergy = robotBehaviour.Stats.MaxEnergy;
             ui.Q<EnergyBar>().currentEnergy = currentEnergy; // Assuming EnergyBar is a VisualElement
             ui.Q<EnergyBar>().MarkDirtyRepaint();
             ui.Q<Label>("energyValueLabel").text = Mathf.RoundToInt(currentEnergy).ToString();
@@ -291,8 +295,44 @@ public class GameUIViewModel : MonoBehaviour
         CaptureMinimapOnce();
     }
 
+    private void BindGearsLabel()
+    {
+        RunProgressManager run = RunProgressManager.Instance;
+        PlayerRunStats stats = run != null ? run.RunStats : null;
+        if (stats == gearsRunStats)
+        {
+            UpdateGearsLabel();
+            return;
+        }
+
+        if (gearsRunStats != null)
+            gearsRunStats.GearsChanged -= UpdateGearsLabel;
+
+        gearsRunStats = stats;
+        if (gearsRunStats != null)
+            gearsRunStats.GearsChanged += UpdateGearsLabel;
+
+        UpdateGearsLabel();
+    }
+
+    private void UpdateGearsLabel()
+    {
+        Label gearsLabel = ui?.Q<Label>("gearsLabel");
+        if (gearsLabel == null)
+            return;
+
+        int gears = gearsRunStats != null ? gearsRunStats.Gears : 0;
+        gearsLabel.text = $"Gears: {gears}";
+    }
+
     private void OnDestroy()
     {
+        if (gearsRunStats != null)
+        {
+            gearsRunStats.GearsChanged -= UpdateGearsLabel;
+            gearsRunStats = null;
+        }
+
         if (robotBehaviour != null)
         {
             robotBehaviour.OnStateChanged -= HandleRobotStateChange;

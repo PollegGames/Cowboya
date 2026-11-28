@@ -40,6 +40,9 @@ public class PlayerSpawner : MonoBehaviour, IPlayerSpawner
         playerRobotBehaviour = playerTemplate.InitializePlayerStateController(playerInstance);
         playerRobotInfo = playerTemplate.InitializePlayerStats(saveService.CurrentSaveData);
         ResolveRunStats();
+        // A new level starts: drop the max energy bought at the battery machine for the previous one.
+        if (runStats != null)
+            runStats.BeginLevel();
         // Apply stats before gameplay so HUD and AI use updated values
         if (runStats != null && runStats.HasValues)
         {

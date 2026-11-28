@@ -20,6 +20,12 @@ public class PlayerRunStats : ScriptableObject
     public int RobotsKilled;
     /// <summary>Bosses killed since the start of the run.</summary>
     public int BossesKilled;
+    /// <summary>Gears collected since the start of the run (currency of the battery machine).</summary>
+    public int Gears;
+    /// <summary>Max energy bought for the current level only; cleared by <see cref="BeginLevel"/>.</summary>
+    public float LevelMaxEnergyBonus;
+    /// <summary>Raised when <see cref="Gears"/> changes.</summary>
+    public event System.Action GearsChanged;
     private bool hasValues;
     private float appliedMaxHealthBonus;
     private float appliedMaxEnergyBonus;
@@ -59,7 +65,7 @@ public class PlayerRunStats : ScriptableObject
         pendingMaxEnergyBonusForNextApply = Mathf.Max(0f, MaxEnergyBonus - appliedMaxEnergyBonus);
 
         MaxHealth = Mathf.Max(0f, source.MaxHealth - appliedMaxHealthBonus);
-        MaxEnergy = Mathf.Max(0f, source.MaxEnergy - appliedMaxEnergyBonus);
+        MaxEnergy = Mathf.Max(0f, source.MaxEnergy - appliedMaxEnergyBonus - LevelMaxEnergyBonus);
         CurrentHealth = Mathf.Clamp(source.CurrentHealth, 0f, source.MaxHealth);
         CurrentEnergy = Mathf.Clamp(source.CurrentEnergy, 0f, source.MaxEnergy);
         Morality = source.Morality;
@@ -127,7 +133,7 @@ public class PlayerRunStats : ScriptableObject
         }
 
         target.MaxHealth = MaxHealth + MaxHealthBonus;
-        target.MaxEnergy = MaxEnergy + MaxEnergyBonus;
+        target.MaxEnergy = MaxEnergy + MaxEnergyBonus + LevelMaxEnergyBonus;
         float healthTarget = Mathf.Clamp(CurrentHealth + pendingMaxHealthBonusForNextApply, 0f, target.MaxHealth);
         float energyTarget = Mathf.Clamp(CurrentEnergy + pendingMaxEnergyBonusForNextApply, 0f, target.MaxEnergy);
         target.UpdateHealth(healthTarget - target.CurrentHealth);
@@ -184,6 +190,8 @@ public class PlayerRunStats : ScriptableObject
         RobotsSaved = 0;
         RobotsKilled = 0;
         BossesKilled = 0;
+        Gears = 0;
+        LevelMaxEnergyBonus = 0f;
         appliedMaxHealthBonus = 0f;
         appliedMaxEnergyBonus = 0f;
         appliedEnergyRechargeBonus = 0f;
@@ -192,8 +200,52 @@ public class PlayerRunStats : ScriptableObject
         pendingMaxEnergyBonusForNextApply = 0f;
 
         hasValues = false;
+        GearsChanged?.Invoke();
 
         Debug.Log("[PlayerRunStats] Run stats reset.");
+    }
+
+    /// <summary>Adds collected gears to the run counter. Ignores non-positive amounts.</summary>
+    /// <param name="amount">Number of gears collected.</param>
+    public void AddGears(int amount)
+    {
+        if (amount <= 0)
+            return;
+
+        Gears += amount;
+        GearsChanged?.Invoke();
+    }
+
+    /// <summary>Spends gears when the run has enough of them.</summary>
+    /// <param name="amount">Price in gears.</param>
+    /// <returns>True when the gears were spent; false (and nothing spent) otherwise.</returns>
+    public bool TrySpendGears(int amount)
+    {
+        if (amount < 0 || Gears < amount)
+            return false;
+
+        Gears -= amount;
+        GearsChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Adds max energy for the current level only. The caller raises the live robot's max energy;
+    /// Capture/Apply keep it until <see cref="BeginLevel"/> clears it.
+    /// </summary>
+    /// <param name="amount">Max energy added.</param>
+    public void AddLevelMaxEnergyBonus(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        LevelMaxEnergyBonus += amount;
+    }
+
+    /// <summary>Clears the bonuses that only last one level. Call when a new level starts, before Apply.</summary>
+    public void BeginLevel()
+    {
+        LevelMaxEnergyBonus = 0f;
     }
 
     /// <summary>Counts a robot saved during the run.</summary>
