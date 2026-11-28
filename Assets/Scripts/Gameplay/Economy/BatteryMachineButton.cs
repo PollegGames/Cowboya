@@ -10,21 +10,21 @@ using UnityEngine;
 public class BatteryMachineButton : MonoBehaviour {
     [SerializeField] private BatteryMachine machine;
     [SerializeField, Min(0)] private int offerIndex;
-    [SerializeField, Tooltip("Tinted for feedback; optional.")]
-    private SpriteRenderer feedbackRenderer;
+    [SerializeField, Tooltip("Mesh (or sprite) tinted for feedback; optional. Keep it when swapping the placeholder art.")]
+    private Renderer feedbackRenderer;
     [SerializeField] private Color purchasedColor = new Color(0.3f, 1f, 0.35f, 1f);
     [SerializeField] private Color refusedColor = new Color(1f, 0.3f, 0.25f, 1f);
     [SerializeField, Min(0f)] private float feedbackDuration = 0.35f;
 
     private ToggleButton toggleButton;
-    private Color idleColor = Color.white;
+    private MaterialPropertyBlock tintBlock;
     private Coroutine feedbackRoutine;
 
     public int OfferIndex => offerIndex;
     public BatteryMachine Machine => machine;
 
     /// <summary>Wires the button. Used by tests and the prefab baker.</summary>
-    public void Configure(BatteryMachine targetMachine, int index, SpriteRenderer feedback) {
+    public void Configure(BatteryMachine targetMachine, int index, Renderer feedback) {
         machine = targetMachine;
         offerIndex = Mathf.Max(0, index);
         feedbackRenderer = feedback;
@@ -33,8 +33,6 @@ public class BatteryMachineButton : MonoBehaviour {
     private void Awake() {
         if (machine == null)
             machine = GetComponentInParent<BatteryMachine>();
-        if (feedbackRenderer != null)
-            idleColor = feedbackRenderer.color;
     }
 
     private void OnEnable() {
@@ -48,8 +46,7 @@ public class BatteryMachineButton : MonoBehaviour {
     private void OnDisable() {
         if (toggleButton != null && toggleButton.OnToggle != null)
             toggleButton.OnToggle.RemoveListener(Press);
-        if (feedbackRenderer != null)
-            feedbackRenderer.color = idleColor;
+        ClearTint();
         feedbackRoutine = null;
     }
 
@@ -80,9 +77,23 @@ public class BatteryMachineButton : MonoBehaviour {
     }
 
     private IEnumerator Flash(Color color) {
-        feedbackRenderer.color = color;
+        ApplyTint(color);
         yield return new WaitForSeconds(feedbackDuration);
-        feedbackRenderer.color = idleColor;
+        ClearTint();
         feedbackRoutine = null;
+    }
+
+    private void ApplyTint(Color color) {
+        tintBlock ??= new MaterialPropertyBlock();
+        feedbackRenderer.GetPropertyBlock(tintBlock);
+        // _BaseColor: URP materials; _Color: sprites and built-in materials.
+        tintBlock.SetColor("_BaseColor", color);
+        tintBlock.SetColor("_Color", color);
+        feedbackRenderer.SetPropertyBlock(tintBlock);
+    }
+
+    private void ClearTint() {
+        if (feedbackRenderer != null)
+            feedbackRenderer.SetPropertyBlock(null);
     }
 }

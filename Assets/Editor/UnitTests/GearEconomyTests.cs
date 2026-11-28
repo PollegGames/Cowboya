@@ -322,6 +322,23 @@ public class GearEconomyTests {
         CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, indices);
     }
 
+    [Test]
+    public void BatteryMachinePrefab_PlaceholderArtIsMeshOnly() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EconomyPrefabBaker.BatteryMachinePrefabPath);
+        Assert.IsNotNull(prefab);
+
+        Assert.IsEmpty(prefab.GetComponentsInChildren<SpriteRenderer>(true), "Placeholder art must be meshes, not images.");
+        Transform body = prefab.transform.Find("Body_Placeholder");
+        Assert.IsNotNull(body);
+        Assert.IsNotNull(body.GetComponent<MeshFilter>().sharedMesh);
+        Assert.IsNotNull(body.GetComponent<MeshRenderer>().sharedMaterial);
+        foreach (MeshRenderer renderer in prefab.GetComponentsInChildren<MeshRenderer>(true)) {
+            if (renderer.GetComponent<TMPro.TextMeshPro>() != null)
+                continue;
+            Assert.IsNull(renderer.sharedMaterial.mainTexture, $"'{renderer.name}' must be an untextured placeholder.");
+        }
+    }
+
     // ---------- Helpers ----------
 
     private static System.Func<float> Sequence(params float[] values) {
