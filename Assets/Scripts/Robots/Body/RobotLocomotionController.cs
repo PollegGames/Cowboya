@@ -47,6 +47,10 @@ public class RobotLocomotionController : MonoBehaviour
     [Tooltip("Below this blend value the animator is allowed to leave the walk state for idle.")]
     [SerializeField, Range(0f, 0.5f)] private float walkBlendExitThreshold = 0.05f;
 
+    [Header("First Steps")]
+    [Tooltip("Shorter first steps: the first step uses a share of the full stride, then the steps grow back to the full stride.")]
+    [SerializeField] private WalkStepRamp firstStepsRamp = new WalkStepRamp();
+
     [Header("Soft Turn")]
     [Tooltip("On a direction change, shrink the steps before switching the walk animation, instead of cross-fading two full strides.")]
     [SerializeField] private bool softTurn = true;
@@ -168,6 +172,7 @@ public class RobotLocomotionController : MonoBehaviour
         // Always run the hold update (not short-circuited) so a new press clears a pending hold.
         bool holdStep = UpdateStepHold(walking);
         bool animatedWalking = walking || holdStep;
+        UpdateFirstStepsRamp(animatedWalking);
         wasWalking = animatedWalking;
         groundWhileWalking = animatedWalking;
         lastMovementTime = Time.time;
@@ -450,7 +455,33 @@ public class RobotLocomotionController : MonoBehaviour
     }
 
     /// <summary>
-    /// Fades the walk in and out of the idle pose (0 = idle, 1 = full walk).
+    /// Counts the steps of the current walk for the first steps ramp. Once the last step is
+    /// finished (no input, no held step), the next press starts again with a short first step.
+    /// </summary>
+    private void UpdateFirstStepsRamp(bool animatedWalking)
+    {
+        if (!animatedWalking)
+        {
+            if (firstStepsRamp.StepsTaken > 0)
+            {
+                Log($"first steps ramp reset after {firstStepsRamp.StepsTaken} steps");
+            }
+
+            firstStepsRamp.Reset();
+            return;
+        }
+
+        int before = firstStepsRamp.StepsTaken;
+        firstStepsRamp.Advance(GetWalkPhase(), footPlantPhases);
+        if (firstStepsRamp.StepsTaken != before && firstStepsRamp.StepsTaken <= firstStepsRamp.RampSteps)
+        {
+            Log($"step {firstStepsRamp.StepsTaken} done, next stride x{firstStepsRamp.CurrentScale:F2}");
+        }
+    }
+
+    /// <summary>
+    /// Fades the walk in and out of the idle pose (0 = idle, 1 = full walk). While walking, the
+    /// target is capped by the first steps ramp so the first steps are shorter.
     /// </summary>
     private float UpdateWalkBlend(bool walking)
     {
@@ -461,7 +492,7 @@ public class RobotLocomotionController : MonoBehaviour
         }
 
         float duration = walking ? walkBlendInDuration : walkBlendOutDuration;
-        currentWalkBlend = Mathf.MoveTowards(currentWalkBlend, walking ? 1f : 0f, Step(1f, duration));
+        currentWalkBlend = Mathf.MoveTowards(currentWalkBlend, walking ? firstStepsRamp.CurrentScale : 0f, Step(1f, duration));
         return currentWalkBlend;
     }
 
