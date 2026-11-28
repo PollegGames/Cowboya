@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d483f0c4b324da0a6bf6c4fb60075a2, type: 3}
+  m_Name: EnemyGrabResistanceSettings
+  m_EditorClassIdentifier: 
+  securityGuard:
+    GrabStrength: 0.6
+    ResistanceStiffness: 35
+    MaxResistanceAcceleration: 28
+    AnchorFollowSpeed: 1.2
+    HeldLinearDamping: 1
+  follower:
+    GrabStrength: 0.45
+    ResistanceStiffness: 45
+    MaxResistanceAcceleration: 27
+    AnchorFollowSpeed: 0.5
+    HeldLinearDamping: 2
+  boss:
+    GrabStrength: 0.35
+    ResistanceStiffness: 70
+    MaxResistanceAcceleration: 45
+    AnchorFollowSpeed: 0
+    HeldLinearDamping: 3
