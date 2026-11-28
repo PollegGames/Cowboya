@@ -1,0 +1,254 @@
+using UnityEngine;
+
+/// <summary>
+/// Two-position power lever of a machine: up = ON, down = OFF. Unlike the spring-back
+/// <see cref="UpgradeMachineLever"/>, it stays where it is left.
+/// The player moves it by grabbing it and moving the hand up or down, or by pushing it with a
+/// hand (any collider under a <see cref="ToggleBox"/>). The handle rotates around its pivot
+/// and follows the machine when something else switches it (guard reactivation, power off...).
+/// Put it on an object with a trigger Collider2D on a layer the player can grab.
+/// </summary>
+[RequireComponent(typeof(Collider2D))]
+public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
+{
+    [SerializeField] private BaseMachine machine;
+    [Tooltip("Rotating part of the lever; rotates around its own origin (the pivot).")]
+    [SerializeField] private Transform handle;
+    [Tooltip("Optional knob/indicator tinted with the machine state.")]
+    [SerializeField] private SpriteRenderer stateIndicator;
+    [SerializeField] private Color onColor = new Color(0.2f, 0.85f, 0.3f, 1f);
+    [SerializeField] private Color offColor = new Color(0.9f, 0.2f, 0.15f, 1f);
+    [Tooltip("Local Z angle of the handle in the up (ON) position.")]
+    [SerializeField] private float upAngle = -35f;
+    [Tooltip("Local Z angle of the handle in the down (OFF) position.")]
+    [SerializeField] private float downAngle = -145f;
+    [Tooltip("Vertical hand travel (world units) for a full up-to-down throw.")]
+    [SerializeField, Min(0.01f)] private float throwDistance = 0.8f;
+    [Tooltip("Lever position (0 up .. 1 down) past which the machine switches OFF.")]
+    [SerializeField, Range(0.5f, 1f)] private float offThreshold = 0.8f;
+    [Tooltip("Lever position under which the machine switches back ON.")]
+    [SerializeField, Range(0f, 0.5f)] private float onThreshold = 0.2f;
+    [Tooltip("Lever travel per second when it settles into a position on its own.")]
+    [SerializeField, Min(0f)] private float settleSpeed = 4f;
+
+    private float position;
+    private bool isHeld;
+    private bool hasGrabReference;
+    private float grabStartHandY;
+    private float grabStartPosition;
+    private Collider2D pusher;
+    private float pusherLastY;
+    private BaseMachine boundMachine;
+
+    /// <summary>0 = fully up (ON), 1 = fully down (OFF).</summary>
+    public float Position => position;
+
+    /// <summary>True when the lever sits in its upper half (ON side).</summary>
+    public bool IsUp => position < 0.5f;
+
+    public bool IsHeld => isHeld;
+    public BaseMachine Machine => machine;
+    public Transform Handle => handle;
+
+    /// <summary>Assigns the lever parts and snaps it to the machine state. Used by tests and builders.</summary>
+    public void Configure(BaseMachine targetMachine, Transform handleTransform, SpriteRenderer indicator = null)
+    {
+        machine = targetMachine;
+        handle = handleTransform;
+        stateIndicator = indicator;
+        BindMachine();
+        SnapToMachineState();
+    }
+
+    private void Awake()
+    {
+        Collider2D area = GetComponent<Collider2D>();
+        if (area != null)
+            area.isTrigger = true;
+    }
+
+    private void OnEnable()
+    {
+        BindMachine();
+        SnapToMachineState();
+    }
+
+    private void OnDisable()
+    {
+        UnbindMachine();
+        isHeld = false;
+        pusher = null;
+    }
+
+    private void Update()
+    {
+        if (isHeld)
+            return;
+
+        if (pusher != null)
+        {
+            if (!pusher.isActiveAndEnabled)
+            {
+                pusher = null;
+            }
+            else
+            {
+                float y = pusher.bounds.center.y;
+                float delta = pusherLastY - y;
+                pusherLastY = y;
+                if (!Mathf.Approximately(delta, 0f))
+                {
+                    SetLeverPosition(position + delta / throwDistance);
+                    return;
+                }
+            }
+        }
+
+        float target = SettleTarget();
+        if (!Mathf.Approximately(position, target))
+            SetLeverPosition(Mathf.MoveTowards(position, target, settleSpeed * Time.deltaTime));
+    }
+
+    // ---- IGrabbable ----
+
+    public bool CanBeGrabbed(Inventory inventory)
+    {
+        _ = inventory;
+        return isActiveAndEnabled;
+    }
+
+    public void OnGrab(Transform grabParent)
+    {
+        _ = grabParent;
+        isHeld = true;
+        grabStartPosition = position;
+        // The hand is reported through OnAttract: take the reference there to avoid a jump.
+        hasGrabReference = false;
+    }
+
+    public void OnAttract(Vector2 attractPoint)
+    {
+        if (!isHeld)
+            return;
+
+        if (!hasGrabReference)
+        {
+            hasGrabReference = true;
+            grabStartHandY = attractPoint.y;
+            return;
+        }
+
+        SetLeverPosition(grabStartPosition + (grabStartHandY - attractPoint.y) / throwDistance);
+    }
+
+    public void OnRelease(Vector2 throwForce)
+    {
+        _ = throwForce;
+        isHeld = false;
+        hasGrabReference = false;
+    }
+
+    // ---- Touch (hand pushes the lever) ----
+
+    private void OnTriggerEnter2D(Collider2D other)
+    {
+        if (pusher != null || !IsPusher(other))
+            return;
+
+        pusher = other;
+        pusherLastY = other.bounds.center.y;
+    }
+
+    private void OnTriggerExit2D(Collider2D other)
+    {
+        if (other == pusher)
+            pusher = null;
+    }
+
+    private static bool IsPusher(Collider2D other)
+    {
+        return other != null && other.GetComponentInParent<ToggleBox>() != null;
+    }
+
+    // ---- Position and machine ----
+
+    /// <summary>
+    /// Moves the lever (clamped to 0..1), updates the art and switches the machine when a
+    /// threshold is crossed: down past offThreshold = OFF, up past onThreshold = ON.
+    /// </summary>
+    public void SetLeverPosition(float value)
+    {
+        position = Mathf.Clamp01(value);
+        ApplyVisual();
+
+        if (machine == null)
+            return;
+
+        if (machine.IsOn && position >= offThreshold)
+            machine.SetState(false);
+        else if (!machine.IsOn && position <= onThreshold)
+            machine.SetState(true);
+    }
+
+    /// <summary>Puts the lever straight to the end matching the machine state.</summary>
+    public void SnapToMachineState()
+    {
+        if (machine == null)
+        {
+            ApplyVisual();
+            return;
+        }
+
+        position = machine.IsOn ? 0f : 1f;
+        ApplyVisual();
+    }
+
+    private float SettleTarget()
+    {
+        if (machine != null)
+            return machine.IsOn ? 0f : 1f;
+        return position >= 0.5f ? 1f : 0f;
+    }
+
+    private void HandleMachinePowerChanged(MachinePowerChangedEvent evt)
+    {
+        // Switched by something else: the Update settle moves the handle to the new end.
+        ApplyIndicator();
+    }
+
+    private void BindMachine()
+    {
+        if (boundMachine == machine)
+            return;
+
+        UnbindMachine();
+        if (machine == null)
+            return;
+
+        machine.OnMachinePowerChanged += HandleMachinePowerChanged;
+        boundMachine = machine;
+    }
+
+    private void UnbindMachine()
+    {
+        if (boundMachine != null)
+            boundMachine.OnMachinePowerChanged -= HandleMachinePowerChanged;
+        boundMachine = null;
+    }
+
+    private void ApplyVisual()
+    {
+        if (handle != null)
+            handle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(upAngle, downAngle, position));
+        ApplyIndicator();
+    }
+
+    private void ApplyIndicator()
+    {
+        if (stateIndicator == null)
+            return;
+
+        bool on = machine != null ? machine.IsOn : IsUp;
+        stateIndicator.color = on ? onColor : offColor;
+    }
+}

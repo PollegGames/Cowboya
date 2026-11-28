@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 [RequireComponent(typeof(MeshRenderer))]
@@ -18,11 +19,21 @@ public sealed class FactoryMachine : BaseMachine
     private bool cubeActive;
     private RobotBrainNew currentWorker;
     private RobotStateController currentWorkerState;
+    private bool workerInSlot;
 
     private const string SpawnMethodName = nameof(SpawnCubeIfPossible);
 
     public bool HasWorker => currentWorker != null;
     public RobotBrainNew CurrentWorker => currentWorker;
+
+    /// <summary>True while the attached worker is physically inside its work slot.</summary>
+    public bool IsWorkerInSlot => currentWorker != null && workerInSlot;
+
+    /// <summary>True when the machine is on and owns a worker that was moved out of its slot.</summary>
+    public bool IsPausedForAbsentWorker => isOn && currentWorker != null && !workerInSlot;
+
+    /// <summary>Raised when the attached worker leaves (false) or comes back to (true) its slot.</summary>
+    public event Action<FactoryMachine, bool> OnWorkerSlotPresenceChanged;
 
     protected override void Awake()
     {
@@ -161,6 +172,37 @@ public sealed class FactoryMachine : BaseMachine
 
         ReleaseWorker(worker);
         NotifyWorkerReleased(worker, this, reason);
+        return true;
+    }
+
+    /// <summary>
+    /// Called by the work slot when the attached worker is moved out of it (grabbed, pushed...).
+    /// The worker stays assigned but the machine pauses until it comes back.
+    /// </summary>
+    public bool NotifyWorkerLeftSlot(RobotBrainNew worker)
+    {
+        if (worker == null || !ReferenceEquals(worker, currentWorker) || !workerInSlot)
+            return false;
+
+        workerInSlot = false;
+        StopConveyorAndCancelSpawn();
+        Debug.Log($"[FactoryMachine] Paused machine={name} worker={worker.name} reason=worker_left_slot", this);
+        OnWorkerSlotPresenceChanged?.Invoke(this, false);
+        return true;
+    }
+
+    /// <summary>
+    /// Called by the work slot when the attached worker is back inside it. Resumes the machine.
+    /// </summary>
+    public bool NotifyWorkerReturnedToSlot(RobotBrainNew worker)
+    {
+        if (worker == null || !ReferenceEquals(worker, currentWorker) || workerInSlot)
+            return false;
+
+        workerInSlot = true;
+        Debug.Log($"[FactoryMachine] Resumed machine={name} worker={worker.name} reason=worker_returned_to_slot", this);
+        OnWorkerSlotPresenceChanged?.Invoke(this, true);
+        TryScheduleSpawn();
         return true;
     }
 
@@ -315,6 +357,7 @@ public sealed class FactoryMachine : BaseMachine
     {
         if (!isOn) return false;
         if (!isOccupied) return false;
+        if (!workerInSlot) return false;
         if (cubeConveyorController == null) return false;
         if (cubeActive) return false;
         if (!HasAliveWorker()) return false;
@@ -340,6 +383,8 @@ public sealed class FactoryMachine : BaseMachine
     private void TrackWorker(RobotBrainNew worker)
     {
         currentWorker = worker;
+        // Workers are attached by their slot trigger, so they start inside it.
+        workerInSlot = worker != null;
         SubscribeToWorkerState(worker);
     }
 
@@ -358,6 +403,7 @@ public sealed class FactoryMachine : BaseMachine
         UnsubscribeFromWorkerState();
         currentWorker = null;
         currentWorkerState = null;
+        workerInSlot = false;
     }
 
     private void SubscribeToWorkerState(RobotBrainNew worker)

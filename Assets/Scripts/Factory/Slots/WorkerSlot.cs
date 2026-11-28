@@ -12,6 +12,7 @@ public class WorkerSlot : MonoBehaviour
     private RoomWaypoint cachedMachineWaypoint;
     private string cachedMachineWaypointSource = "none";
     private float cachedMachineWaypointDistance = -1f;
+    private Collider2D slotCollider;
 
     private void OnDisable()
     {
@@ -26,6 +27,9 @@ public class WorkerSlot : MonoBehaviour
 
         var heart = brain.Heart;
         if (!TryTrackEnter(brain, heart))
+            return;
+
+        if (TryHandleAssignedWorkerReturned(brain))
             return;
 
         if (heart == null || heart.Role != RobotRole.Worker)
@@ -104,6 +108,57 @@ public class WorkerSlot : MonoBehaviour
             brain,
             machine,
             brain.Heart != null ? brain.Heart.CurrentTask : null);
+
+        HandleAssignedWorkerLeft(brain);
+    }
+
+    /// <summary>
+    /// The assigned worker left the slot while still working here: pause the machine and
+    /// send the worker back.
+    /// </summary>
+    private void HandleAssignedWorkerLeft(RobotBrainNew brain)
+    {
+        if (!(machine is FactoryMachine factoryMachine) || !ReferenceEquals(factoryMachine.CurrentWorker, brain))
+            return;
+
+        // Pool release or scene teardown also fire exits: ignore those. The brain component itself
+        // is disabled while the worker is grabbed, so check the object, not the component.
+        if (!isActiveAndEnabled || !brain.gameObject.activeInHierarchy)
+            return;
+
+        if (!factoryMachine.NotifyWorkerLeftSlot(brain))
+            return;
+
+        RobotEcosystemProbe.RecordSlotDecision(this, "WorkerSlot", "assigned_worker_left_slot", brain, machine, brain.Heart != null ? brain.Heart.CurrentTask : null);
+
+        WorkerSlotReturn slotReturn = brain.GetComponent<WorkerSlotReturn>();
+        if (slotReturn == null)
+            slotReturn = brain.gameObject.AddComponent<WorkerSlotReturn>();
+        slotReturn.BeginReturn(factoryMachine, ResolveMachineWaypoint(), ResolveSlotCenter());
+    }
+
+    /// <summary>
+    /// The assigned worker came back into the slot: resume the machine and its work animation.
+    /// </summary>
+    private bool TryHandleAssignedWorkerReturned(RobotBrainNew brain)
+    {
+        if (!(machine is FactoryMachine factoryMachine) || !ReferenceEquals(factoryMachine.CurrentWorker, brain))
+            return false;
+
+        if (factoryMachine.NotifyWorkerReturnedToSlot(brain))
+            RobotEcosystemProbe.RecordSlotDecision(this, "WorkerSlot", "assigned_worker_returned", brain, machine, brain.Heart != null ? brain.Heart.CurrentTask : null);
+
+        WorkerSlotReturn slotReturn = brain.GetComponent<WorkerSlotReturn>();
+        if (slotReturn != null)
+            slotReturn.EndReturn(stopBody: true);
+        return true;
+    }
+
+    private Vector3 ResolveSlotCenter()
+    {
+        if (slotCollider == null)
+            slotCollider = GetComponent<Collider2D>();
+        return slotCollider != null ? slotCollider.bounds.center : transform.position;
     }
 
     private bool TryAttachOrReplace(RobotBrainNew incoming)
