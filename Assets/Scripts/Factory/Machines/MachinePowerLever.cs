@@ -14,8 +14,8 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
     [SerializeField] private BaseMachine machine;
     [Tooltip("Rotating part of the lever; rotates around its own origin (the pivot).")]
     [SerializeField] private Transform handle;
-    [Tooltip("Optional knob/indicator tinted with the machine state.")]
-    [SerializeField] private SpriteRenderer stateIndicator;
+    [Tooltip("Optional knob/indicator mesh tinted with the machine state (base color of its material).")]
+    [SerializeField] private Renderer stateIndicator;
     [SerializeField] private Color onColor = new Color(0.2f, 0.85f, 0.3f, 1f);
     [SerializeField] private Color offColor = new Color(0.9f, 0.2f, 0.15f, 1f);
     [Tooltip("Local Z angle of the handle in the up (ON) position.")]
@@ -39,6 +39,10 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
     private Collider2D pusher;
     private float pusherLastY;
     private BaseMachine boundMachine;
+    private MaterialPropertyBlock indicatorBlock;
+
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorId = Shader.PropertyToID("_Color");
 
     /// <summary>0 = fully up (ON), 1 = fully down (OFF).</summary>
     public float Position => position;
@@ -51,7 +55,7 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
     public Transform Handle => handle;
 
     /// <summary>Assigns the lever parts and snaps it to the machine state. Used by tests and builders.</summary>
-    public void Configure(BaseMachine targetMachine, Transform handleTransform, SpriteRenderer indicator = null)
+    public void Configure(BaseMachine targetMachine, Transform handleTransform, Renderer indicator = null)
     {
         machine = targetMachine;
         handle = handleTransform;
@@ -249,6 +253,11 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
             return;
 
         bool on = machine != null ? machine.IsOn : IsUp;
-        stateIndicator.color = on ? onColor : offColor;
+        Color color = on ? onColor : offColor;
+        indicatorBlock ??= new MaterialPropertyBlock();
+        stateIndicator.GetPropertyBlock(indicatorBlock);
+        indicatorBlock.SetColor(BaseColorId, color);
+        indicatorBlock.SetColor(ColorId, color);
+        stateIndicator.SetPropertyBlock(indicatorBlock);
     }
 }

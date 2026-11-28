@@ -147,6 +147,26 @@ public class MachinePowerLeverTests
         Assert.AreSame(lever, grabZone.GetComponentInParent<IGrabbable>(true) as MachinePowerLever);
     }
 
+    [Test]
+    public void WorkingDesk_PowerLeverArtIsMeshOnly()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorkingDeskPath);
+        MachinePowerLever lever = prefab.GetComponentInChildren<MachinePowerLever>(true);
+        Assert.IsNotNull(lever);
+
+        Assert.IsEmpty(lever.GetComponentsInChildren<SpriteRenderer>(true), "Lever art is mesh only, ready for hand-drawn textures.");
+
+        foreach (string part in new[] { "LeverBase", "Handle/HandleArt", "Handle/Knob" })
+        {
+            Transform art = lever.transform.Find(part);
+            Assert.IsNotNull(art, part);
+            Assert.IsNotNull(art.GetComponent<MeshFilter>(), part);
+            MeshRenderer renderer = art.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(renderer, part);
+            Assert.IsNotNull(renderer.sharedMaterial, part);
+        }
+    }
+
     private FactoryMachine CreateMachine()
     {
         var machineObject = new GameObject("WorkingDesk");
