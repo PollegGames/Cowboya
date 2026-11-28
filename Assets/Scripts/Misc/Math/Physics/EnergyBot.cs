@@ -98,6 +98,22 @@ public class EnergyBot : MonoBehaviour
         ApplyEnergyChange(target - stats.CurrentEnergy);
     }
 
+    /// <summary>Current energy, or 0 when no stats are bound.</summary>
+    public float CurrentEnergy => stats != null ? stats.CurrentEnergy : 0f;
+
+    /// <summary>
+    /// Adds energy from an external source (e.g. the rest machine), clamped to the current max.
+    /// Unlike spending energy, it does not delay the natural recharge.
+    /// </summary>
+    /// <param name="amount">Energy to add; ignored when zero or negative.</param>
+    public void AddEnergy(float amount)
+    {
+        if (stats == null || amount <= 0f || stats.CurrentEnergy >= stats.MaxEnergy)
+            return;
+
+        ApplyEnergyChange(amount);
+    }
+
     public void SetActionCost(EnergyAction action, float cost)
     {
         switch (action)
