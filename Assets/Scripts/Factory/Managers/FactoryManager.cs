@@ -192,6 +192,7 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
         }
 
         Debug.Log("Robot SAVED");
+        GetRunStats()?.RecordRobotSaved();
         playerStats?.UpdateMorality(1f);
 
         if (victorySetup != null && factoryAlarmStatus != null
@@ -201,6 +202,11 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
     }
 
     public void OnRobotKilled()
+    {
+        RegisterRobotKilled(false);
+    }
+
+    private void RegisterRobotKilled(bool isBoss)
     {
         if (victorySetup != null)
         {
@@ -218,7 +224,18 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
         }
 
         Debug.Log("Robot KILLED");
+        GetRunStats()?.RecordRobotKilled(isBoss);
         playerStats?.UpdateMorality(-1f);
+    }
+
+    /// <summary>Run-wide stats, or null outside a run. Uses Unity's null check on the destroyed-object case.</summary>
+    private static PlayerRunStats GetRunStats()
+    {
+        RunProgressManager runProgress = RunProgressManager.Instance;
+        if (runProgress == null || runProgress.RunStats == null)
+            return null;
+
+        return runProgress.RunStats;
     }
 
     private void HandleRobotKilled(RobotStateController controller)
@@ -229,7 +246,8 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
         if (controller.GetComponent<PlayerBrain>() != null)
             return;
 
-        OnRobotKilled();
+        var killedHeart = controller.GetComponent<RobotHeartNew>();
+        RegisterRobotKilled(killedHeart != null && killedHeart.Role == RobotRole.Boss);
     }
 
     private void HandleRobotSaved(RobotStateController controller)

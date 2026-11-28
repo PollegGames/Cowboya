@@ -25,6 +25,16 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
 
     public LaboratoryCubeMachineKind Kind => kind;
 
+    /// <summary>
+    /// Takes over an accepted cube in play mode (absorb animation), after its colliders and physics are
+    /// turned off; it must destroy the cube. When null, the cube is destroyed at once. Set by
+    /// <see cref="WhiteCubeMachine"/>.
+    /// </summary>
+    public System.Action<CubePickup> CubeAbsorber { get; set; }
+
+    /// <summary>Raised after a cube was stored in the run state.</summary>
+    public event System.Action<LaboratoryCubeType> CubeAccepted;
+
     /// <summary>Sets the machine behaviour. Used when the intake is created at runtime.</summary>
     public void Configure(LaboratoryCubeMachineKind machineKind, CubeUpgradeSO values = null) {
         kind = machineKind;
@@ -106,6 +116,7 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
         }
 
         ConsumeCube(cube);
+        CubeAccepted?.Invoke(type);
         return true;
     }
 
@@ -158,17 +169,30 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
     }
 
     private void ApplyColorCube(LaboratoryCubeType type, CowboyGrabController holder) {
-        if (!TryMapUpgrade(type, out CubeUpgradeType upgrade)) {
-            return;
+        if (upgradeValues == null) {
+            upgradeValues = ScriptableObject.CreateInstance<CubeUpgradeSO>();
         }
 
-        CubeUpgradeSO values = upgradeValues != null
-            ? upgradeValues
-            : upgradeValues = ScriptableObject.CreateInstance<CubeUpgradeSO>();
         RobotStateController player = holder != null ? holder.GetComponentInParent<RobotStateController>() : null;
+        ApplyCubeToPlayer(type, player, upgradeValues, this);
+    }
+
+    /// <summary>
+    /// Applies one colored cube bonus to the player stats, through the run stats when a run exists
+    /// so the bonus survives the next scene. Returns false when nothing could be applied.
+    /// </summary>
+    public static bool ApplyCubeToPlayer(
+        LaboratoryCubeType type,
+        RobotStateController player,
+        CubeUpgradeSO values,
+        Object logContext = null) {
+        if (!TryMapUpgrade(type, out CubeUpgradeType upgrade) || values == null) {
+            return false;
+        }
+
         if (player == null || player.Stats == null) {
-            Debug.LogWarning($"[Laboratory] {type} cube consumed but no player stats were found to upgrade.", this);
-            return;
+            Debug.LogWarning($"[Laboratory] {type} cube consumed but no player stats were found to upgrade.", logContext);
+            return false;
         }
 
         PlayerRunStats runStats = RunProgressManager.Instance != null ? RunProgressManager.Instance.RunStats : null;
@@ -191,7 +215,8 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
             $"[Laboratory] {type} cube applied. Player: health {player.Stats.MaxHealth}, "
             + $"energy {player.Stats.MaxEnergy}, recharge {player.Stats.EnergyRechargeRate}, "
             + $"force {(attack != null ? attack.Damage.ToString() : "?")}.",
-            this);
+            logContext);
+        return true;
     }
 
     private static bool TryMapUpgrade(LaboratoryCubeType type, out CubeUpgradeType upgrade) {
@@ -233,7 +258,8 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
         }
     }
 
-    private static LaboratoryProgress ResolveProgress() {
+    /// <summary>Laboratory state of the current visit, or of the run when no laboratory manager is active.</summary>
+    public static LaboratoryProgress ResolveProgress() {
         if (LaboratoryManager.ActiveInstance != null && LaboratoryManager.ActiveInstance.Progress != null) {
             return LaboratoryManager.ActiveInstance.Progress;
         }
@@ -241,7 +267,7 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
         return RunProgressManager.Instance != null ? RunProgressManager.Instance.LaboratoryProgress : null;
     }
 
-    private static void ConsumeCube(CubePickup cube) {
+    private void ConsumeCube(CubePickup cube) {
         foreach (Collider2D cubeCollider in cube.GetComponentsInChildren<Collider2D>(true)) {
             cubeCollider.enabled = false;
         }
@@ -252,6 +278,16 @@ public sealed class LaboratoryCubeMachine : MonoBehaviour {
             return;
         }
 #endif
+        if (CubeAbsorber != null) {
+            Rigidbody2D body = cube.GetComponent<Rigidbody2D>();
+            if (body != null) {
+                body.simulated = false;
+            }
+
+            CubeAbsorber(cube);
+            return;
+        }
+
         Destroy(cube.gameObject);
     }
 }

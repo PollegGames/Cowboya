@@ -4391,7 +4391,7 @@ PrefabInstance:
       addedObject: {fileID: 531321345067059133}
     - targetCorrespondingSourceObject: {fileID: 7405109679086697649, guid: 7cd7aa65581963e4fa7625f9e8c9af15, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1103023226073429638}
+      addedObject: {fileID: 8272834839333598629}
   m_SourcePrefab: {fileID: 100100000, guid: 7cd7aa65581963e4fa7625f9e8c9af15, type: 3}
 --- !u!4 &3174143877469575152 stripped
 Transform:
@@ -4426,12 +4426,17 @@ MonoBehaviour:
   onExit:
     m_PersistentCalls:
       m_Calls: []
+--- !u!33 &5889684926363707905 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: 7749357651166174517, guid: 7cd7aa65581963e4fa7625f9e8c9af15, type: 3}
+  m_PrefabInstance: {fileID: 4194929903467411252}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &6697800980736658309 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7405109679086697649, guid: 7cd7aa65581963e4fa7625f9e8c9af15, type: 3}
   m_PrefabInstance: {fileID: 4194929903467411252}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1103023226073429638
+--- !u!114 &8272834839333598629
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -4440,19 +4445,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 6697800980736658309}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c41349063de74355b6db676cab955f72, type: 3}
+  m_Script: {fileID: 11500000, guid: fe7569bc1246dcc4099ae7fc0a5bce21, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Game::MoveWithPlayerPosition
-  player: {fileID: 0}
-  trackingCenter: {fileID: 0}
-  roomManager: {fileID: 187235412449160675}
-  activationZone: {fileID: 531321345067059133}
-  horizontalRange: 45
-  verticalRange: 20
-  maxLeft: 0
-  maxRight: 15
-  maxDown: 3
-  maxUp: 3
-  invertHorizontal: 0
-  invertVertical: 0
-  smoothTime: 0.1
+  m_EditorClassIdentifier: Game::WarpSurfaceFollower
+  surface: {fileID: 5889684926363707905}
+  vertexA: 3
+  vertexB: 7
+  vertexC: 6
+  weights: {x: 0.46051675, y: 0.38769886, z: 0.1517844}
+  restSurfaceLocal: {x: -9.770001, y: 0.0000001622674, z: 1.1699996}
+  worldOffset: {x: 0.0000009536743, y: 0.00000023841858, z: 0.00000023841858}
+  localOffset: {x: 0.0000009536743, y: -0.00000022187204, z: -0.00000011920929}
+  offsetIsLocal: 1

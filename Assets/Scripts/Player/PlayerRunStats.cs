@@ -14,6 +14,12 @@ public class PlayerRunStats : ScriptableObject
     public float MaxEnergyBonus;
     public float EnergyRechargeBonus;
     public int AttackDamageBonus;
+    /// <summary>Robots saved since the start of the run.</summary>
+    public int RobotsSaved;
+    /// <summary>Robots killed since the start of the run, bosses excluded.</summary>
+    public int RobotsKilled;
+    /// <summary>Bosses killed since the start of the run.</summary>
+    public int BossesKilled;
     private bool hasValues;
     private float appliedMaxHealthBonus;
     private float appliedMaxEnergyBonus;
@@ -175,6 +181,9 @@ public class PlayerRunStats : ScriptableObject
         MaxEnergyBonus = 0f;
         EnergyRechargeBonus = 0f;
         AttackDamageBonus = 0;
+        RobotsSaved = 0;
+        RobotsKilled = 0;
+        BossesKilled = 0;
         appliedMaxHealthBonus = 0f;
         appliedMaxEnergyBonus = 0f;
         appliedEnergyRechargeBonus = 0f;
@@ -185,6 +194,22 @@ public class PlayerRunStats : ScriptableObject
         hasValues = false;
 
         Debug.Log("[PlayerRunStats] Run stats reset.");
+    }
+
+    /// <summary>Counts a robot saved during the run.</summary>
+    public void RecordRobotSaved()
+    {
+        RobotsSaved++;
+    }
+
+    /// <summary>Counts a robot killed during the run, in the boss counter when it was a boss.</summary>
+    /// <param name="isBoss">Whether the killed robot was a boss.</param>
+    public void RecordRobotKilled(bool isBoss)
+    {
+        if (isBoss)
+            BossesKilled++;
+        else
+            RobotsKilled++;
     }
 
     /// <summary>

@@ -202,10 +202,21 @@ public sealed class LaboratoryManager : MonoBehaviour {
         }
 
         if (collectedCubeSpawner != null) {
-            if (!collectedCubeSpawner.InitializeForVisit(progress, visitId)) {
-                Debug.LogError(
-                    "LaboratoryManager could not initialize the collected-cube presentation.",
-                    collectedCubeSpawner);
+            // Every active chute presents its share: the colored-cube room has its own chute once unlocked.
+            var spawners = new System.Collections.Generic.List<LaboratoryCollectedCubeSpawner> { collectedCubeSpawner };
+            foreach (LaboratoryCollectedCubeSpawner other in FindObjectsByType<LaboratoryCollectedCubeSpawner>(
+                FindObjectsInactive.Exclude, FindObjectsSortMode.None)) {
+                if (!spawners.Contains(other)) {
+                    spawners.Add(other);
+                }
+            }
+
+            foreach (LaboratoryCollectedCubeSpawner spawner in spawners) {
+                if (!spawner.InitializeForVisit(progress, visitId)) {
+                    Debug.LogError(
+                        "LaboratoryManager could not initialize the collected-cube presentation.",
+                        spawner);
+                }
             }
             return;
         }

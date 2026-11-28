@@ -10,6 +10,7 @@ Index des documents. Les documents à la racine de `Docs/` décrivent l'état ac
 |---|---|
 | [../Assets/ReadMe.md](../Assets/ReadMe.md) | Vision d'origine du jeu (rogue-lite comique). Une partie (camp, alliés botaniste/shérif/mécanicien, combos) est remplacée par le laboratoire. |
 | [Laboratory_Progressive_Rooms_Design.md](Laboratory_Progressive_Rooms_Design.md) | **Prochain chantier.** Laboratoire à salles débloquées une par une. |
+| [Laboratory_ColorCube_Upgrade_Machine_Design.md](Laboratory_ColorCube_Upgrade_Machine_Design.md) | Machine à cubes couleur : emplacements, compteurs, tête à brancher, levier, amélioration progressive. |
 | [Audit_Ameliorations_Cowboya_2026-10-08.md](Audit_Ameliorations_Cowboya_2026-10-08.md) | Audit qualité du 8 octobre 2026. La section sauvegarde (SAVE-xx) est en attente : rien n'est sauvegardé volontairement tant que les règles de persistance ne sont pas définies. |
 
 ## Run et génération de map

@@ -141,14 +141,23 @@ public class LaboratoryCubeMachineTests {
         Assert.AreEqual(Quaternion.identity, exit.transform.rotation, $"{prefabName} exit must stay in the XY plane.");
 
         LaboratoryCubeMachine machine = prefab.GetComponentInChildren<LaboratoryCubeMachine>(true);
-        if (expectedId == LaboratoryRoomId.WhiteCubes || expectedId == LaboratoryRoomId.ColorCubes) {
+        ColorCubeMachine colorMachine = prefab.GetComponentInChildren<ColorCubeMachine>(true);
+        if (expectedId == LaboratoryRoomId.ColorCubes) {
+            Assert.IsNull(machine, $"{prefabName} no longer uses the immediate CubeIntake.");
+            Assert.IsNotNull(colorMachine, $"{prefabName} needs the baked ColorCubeMachine (Cowboya > Laboratory > Bake Color Cube Machine).");
+            Assert.AreEqual(4, colorMachine.Slots.Count, $"{prefabName} colored-cube machine needs its four slots.");
+            foreach (ColorCubeSlot slot in colorMachine.Slots) {
+                Assert.IsNotNull(slot, prefabName);
+                Assert.IsNotNull(slot.Counter, $"{prefabName} slot {slot.AcceptedType} needs a screen.");
+                Assert.AreEqual(Quaternion.identity, slot.transform.rotation, $"{prefabName} slot must stay in the XY plane.");
+            }
+
+            Assert.IsNotNull(colorMachine.Lever, $"{prefabName} needs the lever.");
+            Assert.IsNotNull(colorMachine.HeadLink, $"{prefabName} needs the head link.");
+        }
+        else if (expectedId == LaboratoryRoomId.WhiteCubes) {
             Assert.IsNotNull(machine, $"{prefabName} needs an authored CubeIntake.");
-            Assert.AreEqual(
-                expectedId == LaboratoryRoomId.WhiteCubes
-                    ? LaboratoryCubeMachineKind.WhiteCubeRoomBuilder
-                    : LaboratoryCubeMachineKind.ColorCubeUpgrade,
-                machine.Kind,
-                prefabName);
+            Assert.AreEqual(LaboratoryCubeMachineKind.WhiteCubeRoomBuilder, machine.Kind, prefabName);
             Assert.AreEqual(Quaternion.identity, machine.transform.rotation, $"{prefabName} intake must stay in the XY plane.");
         }
         else {

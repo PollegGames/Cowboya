@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [DisallowMultipleComponent]
 public class CowboyGrabController : MonoBehaviour
@@ -37,8 +39,39 @@ public class CowboyGrabController : MonoBehaviour
     [SerializeField] private EnergyBot energyBot;
     [SerializeField] private PlayerBrain playerBrain;
 
+    [Header("Held Depth")]
+    [SerializeField, Tooltip("Brings a held object to the hand's depth so the room geometry in front of it stops hiding it.")]
+    private bool matchHandDepth = true;
+    [SerializeField, Tooltip("Sorting order of the temporary sorting group put on held multi-sprite objects (robots), so they draw as one piece next to the player.")]
+    private int heldSortingGroupOrder = 20;
+
+    private sealed class HeldDepthEntry
+    {
+        public IGrabbable Item;
+        public Transform Target;
+        public float OriginalZ;
+        public float AppliedZ;
+        public SortingGroup AddedGroup;
+    }
+
+    private const float HeldDepthRestoreTolerance = 0.05f;
+
     private readonly ArmGrabState leftGrab = new ArmGrabState();
     private readonly ArmGrabState rightGrab = new ArmGrabState();
+    private readonly List<HeldDepthEntry> heldDepthEntries = new List<HeldDepthEntry>();
+
+    /// <summary>
+    /// World depth (z) of the hands. Held objects are brought to this depth.
+    /// </summary>
+    public float HoldDepthZ
+    {
+        get
+        {
+            Transform hand = GetHoldParent(CowboyArmSide.Right) ?? GetGrabAnchor(CowboyArmSide.Right)
+                ?? GetHoldParent(CowboyArmSide.Left) ?? GetGrabAnchor(CowboyArmSide.Left);
+            return hand != null ? hand.position.z : transform.position.z;
+        }
+    }
 
     private void Awake()
     {
@@ -56,6 +89,16 @@ public class CowboyGrabController : MonoBehaviour
         CacheHandAttractors();
         CacheToggleBoxes();
         CacheRobotSystems();
+    }
+
+    private void LateUpdate()
+    {
+        RestoreReleasedDepths(false);
+    }
+
+    private void OnDisable()
+    {
+        RestoreReleasedDepths(true);
     }
 
     public bool TryGrab(CowboyArmSide arm)
@@ -111,8 +154,94 @@ public class CowboyGrabController : MonoBehaviour
         GetGrabState(arm).HeldObject = candidate;
         SetHandAttractorState(arm, true);
         MaintainHold(arm);
+        ApplyHeldDepth(candidate, parent.position.z);
 
         return true;
+    }
+
+    /// <summary>
+    /// Rooms are opaque meshes that write depth, sprites are only depth-tested: an object kept at
+    /// its world depth stays hidden by geometry the player (closer to the camera) is drawn over.
+    /// Moves the held object to the hand's depth until it is no longer held.
+    /// </summary>
+    private void ApplyHeldDepth(IGrabbable item, float handZ)
+    {
+        if (!matchHandDepth || !(item is Component component) || component == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < heldDepthEntries.Count; i++)
+        {
+            if (ReferenceEquals(heldDepthEntries[i].Item, item))
+            {
+                return;
+            }
+        }
+
+        Transform target = component.transform;
+        // Objects that move their art themselves (the machine head) carry no renderer here.
+        Renderer[] renderers = target.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0)
+        {
+            return;
+        }
+
+        Vector3 position = target.position;
+        var entry = new HeldDepthEntry
+        {
+            Item = item,
+            Target = target,
+            OriginalZ = position.z,
+            AppliedZ = handZ,
+        };
+
+        if (renderers.Length > 1 && target.GetComponentInParent<SortingGroup>() == null
+            && target.GetComponentInChildren<SortingGroup>() == null)
+        {
+            entry.AddedGroup = target.gameObject.AddComponent<SortingGroup>();
+            entry.AddedGroup.sortingLayerID = renderers[0].sortingLayerID;
+            entry.AddedGroup.sortingOrder = heldSortingGroupOrder;
+        }
+
+        target.position = new Vector3(position.x, position.y, handZ);
+        heldDepthEntries.Add(entry);
+    }
+
+    private void RestoreReleasedDepths(bool restoreAll)
+    {
+        for (int i = heldDepthEntries.Count - 1; i >= 0; i--)
+        {
+            HeldDepthEntry entry = heldDepthEntries[i];
+            if (!restoreAll && entry.Target != null && IsHeldByAnyArm(entry.Item))
+            {
+                continue;
+            }
+
+            heldDepthEntries.RemoveAt(i);
+            if (entry.AddedGroup != null)
+            {
+                Destroy(entry.AddedGroup);
+            }
+
+            if (entry.Target == null)
+            {
+                continue;
+            }
+
+            // Something else (a machine slot) placed the object meanwhile: keep its depth.
+            Vector3 position = entry.Target.position;
+            if (Mathf.Abs(position.z - entry.AppliedZ) <= HeldDepthRestoreTolerance)
+            {
+                entry.Target.position = new Vector3(position.x, position.y, entry.OriginalZ);
+            }
+        }
+    }
+
+    private bool IsHeldByAnyArm(IGrabbable item)
+    {
+        return (HasHeldObject(CowboyArmSide.Left) && ReferenceEquals(leftGrab.HeldObject, item))
+            || (HasHeldObject(CowboyArmSide.Right) && ReferenceEquals(rightGrab.HeldObject, item));
     }
 
     public void MaintainHold(CowboyArmSide arm)

@@ -25,9 +25,11 @@ public enum LaboratoryVisitOutcome {
 /// </summary>
 [Serializable]
 public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
     public const int JunkVariantCount = 8;
     public const int LaboratoryCubeTypeCount = 5;
+    /// <summary>Highest count one slot of the colored-cube machine holds (two-digit screen).</summary>
+    public const int ColorMachineSlotCapacity = 99;
 
     /// <summary>
     /// Rooms unlocked by the white-cube machine, in unlock order, with their white-cube cost.
@@ -67,6 +69,10 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     [Header("Rooms")]
     [SerializeField] private int unlockedExtraRoomCount;
     [SerializeField] private int whiteCubeMachineBank;
+
+    [Header("Colored-Cube Machine")]
+    // Cubes stored in the colored-cube machine and not applied yet, indexed by LaboratoryCubeType.
+    [SerializeField] private int[] colorMachineCounts = new int[LaboratoryCubeTypeCount];
     private bool hasRoomUnlockedAtLastFinalize;
     private LaboratoryRoomId roomUnlockedAtLastFinalize;
 
@@ -240,6 +246,26 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     }
 
     /// <summary>
+    /// Test tool: unlocks this room and every room before it without spending white cubes.
+    /// Only for debug setups such as <see cref="LaboratoryTestCubeSeeder"/>.
+    /// </summary>
+    public void ForceUnlockRoomForTesting(LaboratoryRoomId room) {
+        SanitizeState();
+        int order = Array.IndexOf(UnlockOrder, room);
+        if (order >= 0) {
+            unlockedExtraRoomCount = Math.Max(unlockedExtraRoomCount, order + 1);
+        }
+    }
+
+    /// <summary>
+    /// Test tool: marks the laboratory as already visited, so the white-cube machine works on the
+    /// first test visit. Only for debug setups such as <see cref="LaboratoryTestCubeSeeder"/>.
+    /// </summary>
+    public void ForceVisitedForTesting() {
+        hasVisitedLaboratory = true;
+    }
+
+    /// <summary>
     /// Gets the next room the white-cube machine will unlock, or false when all are unlocked.
     /// </summary>
     public bool TryGetNextRoomToUnlock(out LaboratoryRoomId room, out int cost) {
@@ -286,6 +312,67 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
         }
 
         return TryTakeLaboratoryFreeCube(type);
+    }
+
+    /// <summary>
+    /// Whether the colored-cube machine can store one more cube of this type right now:
+    /// colored type, room unlocked during a visit, slot not full and one free cube available.
+    /// </summary>
+    public bool CanStoreColorMachineCube(LaboratoryCubeType type) {
+        SanitizeState();
+        int index = GetCubeIndex(type);
+        return type != LaboratoryCubeType.White
+            && index >= 0
+            && CanDepositColorCube
+            && colorMachineCounts[index] < ColorMachineSlotCapacity
+            && laboratoryFreeCubeCounts[index] > 0;
+    }
+
+    /// <summary>
+    /// Moves one free colored cube into the colored-cube machine. The count stays stored for the
+    /// whole run until the upgrade procedure takes it. Rejected without mutation otherwise.
+    /// </summary>
+    public bool TryStoreColorMachineCube(LaboratoryCubeType type) {
+        if (!CanStoreColorMachineCube(type)) {
+            return false;
+        }
+
+        int index = GetCubeIndex(type);
+        laboratoryFreeCubeCounts[index]--;
+        colorMachineCounts[index]++;
+        return true;
+    }
+
+    /// <summary>Gets the number of cubes of this type stored in the colored-cube machine.</summary>
+    public int GetColorMachineCount(LaboratoryCubeType type) {
+        SanitizeState();
+        int index = GetCubeIndex(type);
+        return index >= 0 ? colorMachineCounts[index] : 0;
+    }
+
+    /// <summary>Total of cubes stored in the colored-cube machine, every color included.</summary>
+    public int ColorMachineTotal {
+        get {
+            SanitizeState();
+            int total = 0;
+            for (int i = 0; i < colorMachineCounts.Length; i++) {
+                total += colorMachineCounts[i];
+            }
+
+            return total;
+        }
+    }
+
+    /// <summary>Removes one stored cube from the colored-cube machine, for the upgrade procedure.</summary>
+    public bool TryTakeColorMachineCube(LaboratoryCubeType type) {
+        SanitizeState();
+        int index = GetCubeIndex(type);
+        if (index < 0 || colorMachineCounts[index] <= 0) {
+            return false;
+        }
+
+        colorMachineCounts[index]--;
+        return true;
     }
 
     /// <summary>
@@ -416,6 +503,7 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
         storedJunkCounts = new int[JunkVariantCount];
         incomingCubeCounts = new int[LaboratoryCubeTypeCount];
         laboratoryFreeCubeCounts = new int[LaboratoryCubeTypeCount];
+        colorMachineCounts = new int[LaboratoryCubeTypeCount];
         unlockedExtraRoomCount = 0;
         whiteCubeMachineBank = 0;
         hasRoomUnlockedAtLastFinalize = false;
@@ -535,6 +623,11 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
         laboratoryFreeCubeCounts = EnsureCountArray(
             laboratoryFreeCubeCounts,
             LaboratoryCubeTypeCount);
+        colorMachineCounts = EnsureCountArray(colorMachineCounts, LaboratoryCubeTypeCount);
+        colorMachineCounts[GetCubeIndex(LaboratoryCubeType.White)] = 0;
+        for (int i = 0; i < colorMachineCounts.Length; i++) {
+            colorMachineCounts[i] = Math.Min(colorMachineCounts[i], ColorMachineSlotCapacity);
+        }
     }
 
     private static int[] EnsureCountArray(int[] counts, int requiredLength) {

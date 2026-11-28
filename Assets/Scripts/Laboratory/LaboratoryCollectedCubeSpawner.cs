@@ -2,6 +2,14 @@ using System;
 using System.Collections;
 using UnityEngine;
 
+/// <summary>Which free cubes a laboratory chute drops.</summary>
+public enum LaboratoryCubeSpawnerRole {
+    /// <summary>Spawn-room chute: white cubes, plus colored cubes while no colored-cube room chute is active.</summary>
+    SpawnRoom = 0,
+    /// <summary>Colored-cube room chute: colored cubes only. Active only once that room is unlocked.</summary>
+    ColorRoom = 1
+}
+
 /// <summary>
 /// Presents the free cubes owned by one laboratory visit as loose physics objects.
 /// </summary>
@@ -14,6 +22,10 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
         LaboratoryCubeType.EnergyRecharge,
         LaboratoryCubeType.AttackDamage
     };
+
+    [Tooltip("Spawn Room: white cubes, and colored cubes until the colored-cube room has its own chute. "
+        + "Color Room: colored cubes only.")]
+    [SerializeField] private LaboratoryCubeSpawnerRole role = LaboratoryCubeSpawnerRole.SpawnRoom;
 
     [Header("Cube Prefabs")]
     [SerializeField] private CubePickup whiteCubePrefab;
@@ -105,8 +117,11 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
         int[] snapshot = new int[SpawnOrder.Length];
         long snapshotTotal = 0L;
         bool hasMissingPrefab = false;
+        bool colorRoomChuteActive = role == LaboratoryCubeSpawnerRole.SpawnRoom && IsColorRoomChuteActive();
         for (int i = 0; i < SpawnOrder.Length; i++) {
-            int count = Math.Max(0, progress.GetLaboratoryFreeCubeCount(SpawnOrder[i]));
+            int count = Presents(SpawnOrder[i], colorRoomChuteActive)
+                ? Math.Max(0, progress.GetLaboratoryFreeCubeCount(SpawnOrder[i]))
+                : 0;
             snapshot[i] = count;
             snapshotTotal += count;
 
@@ -140,6 +155,35 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
 
         ResumeSnapshotIfNeeded();
         return true;
+    }
+
+    public LaboratoryCubeSpawnerRole Role => role;
+
+    /// <summary>Sets which cubes this chute drops. Takes effect at the next visit snapshot.</summary>
+    public void SetRole(LaboratoryCubeSpawnerRole spawnerRole) {
+        role = spawnerRole;
+    }
+
+    /// <summary>Whether this chute drops cubes of the given type.</summary>
+    public bool Presents(LaboratoryCubeType type, bool colorRoomChuteActive) {
+        if (role == LaboratoryCubeSpawnerRole.ColorRoom) {
+            return type != LaboratoryCubeType.White;
+        }
+
+        return type == LaboratoryCubeType.White || !colorRoomChuteActive;
+    }
+
+    private bool IsColorRoomChuteActive() {
+        LaboratoryCollectedCubeSpawner[] spawners =
+            FindObjectsByType<LaboratoryCollectedCubeSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        foreach (LaboratoryCollectedCubeSpawner spawner in spawners) {
+            // A locked room is deactivated, which hides its chute.
+            if (spawner != this && spawner.gameObject.activeInHierarchy && spawner.role == LaboratoryCubeSpawnerRole.ColorRoom) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnEnable() {

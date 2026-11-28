@@ -39,6 +39,11 @@ public class ArmTargetController : MonoBehaviour
     [SerializeField] private float followSpeed = 15f;
     [SerializeField] private float returnSpeed = 10f;
     [SerializeField] private float rotationReturnSpeed = 720f;
+    [Tooltip("The elbows only switch side once the aim target is this far past the body's vertical axis.")]
+    [SerializeField, Min(0f)] private float solverFlipHysteresis = 0.4f;
+
+    private bool solverFlipRight = true;
+    private bool hasSolverFlip;
 
     [Header("Controllers")]
     [SerializeField] private CowboyGrabController grabController;
@@ -157,7 +162,12 @@ public class ArmTargetController : MonoBehaviour
 
         if (hasTargets)
         {
-            ApplySolverFlip(targetTransform.position.x >= bodyReference.position.x);
+            float deltaX = targetTransform.position.x - bodyReference.position.x;
+            solverFlipRight = hasSolverFlip
+                ? ResolveSolverFlip(deltaX, solverFlipHysteresis, solverFlipRight)
+                : deltaX >= 0f;
+            hasSolverFlip = true;
+            ApplySolverFlip(solverFlipRight);
         }
 
         ApplySolverStates();
@@ -711,6 +721,22 @@ public class ArmTargetController : MonoBehaviour
         yield return null;
         externalAttackInput = false;
         externalAttackPulseRoutine = null;
+    }
+
+    /// <summary>
+    /// Resolves which side the elbows bend toward. Inside the band of +/- <paramref name="hysteresis"/>
+    /// around the body axis the previous side is kept, so the arm does not pop back and forth.
+    /// </summary>
+    public static bool ResolveSolverFlip(float targetDeltaX, float hysteresis, bool previousRight)
+    {
+        float margin = Mathf.Max(0f, hysteresis);
+        if (targetDeltaX > margin)
+            return true;
+
+        if (targetDeltaX < -margin)
+            return false;
+
+        return previousRight;
     }
 
     private void ApplySolverFlip(bool targetIsRightSide)

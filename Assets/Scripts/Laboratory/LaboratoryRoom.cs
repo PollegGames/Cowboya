@@ -173,6 +173,31 @@ public sealed class LaboratoryRoom : MonoBehaviour {
         exit.SetActive(true);
     }
 
+    /// <summary>
+    /// When the room holds a <see cref="ColorCubeMachine"/>, its slots store the colored cubes:
+    /// the legacy intake that applied each cube immediately is turned off. Returns true in that case.
+    /// </summary>
+    public bool DisableLegacyColorIntakesWhenMachineIsAuthored() {
+        if (GetComponentInChildren<ColorCubeMachine>(true) == null) {
+            // The machine art is there but its component was never added to the prefab: add it now,
+            // it builds its slots, screens, lever and head by itself.
+            Transform machineArt = Application.isPlaying ? FindDescendant(transform, ColorCubeMachineChildName) : null;
+            if (machineArt == null || machineArt.GetComponent<MeshFilter>() == null) {
+                return false;
+            }
+
+            machineArt.gameObject.AddComponent<ColorCubeMachine>();
+        }
+
+        foreach (LaboratoryCubeMachine intake in GetComponentsInChildren<LaboratoryCubeMachine>(true)) {
+            if (intake.Kind == LaboratoryCubeMachineKind.ColorCubeUpgrade) {
+                intake.gameObject.SetActive(false);
+            }
+        }
+
+        return true;
+    }
+
     private void CreateCubeMachine() {
         LaboratoryCubeMachineKind kind;
         string machineChildName;
@@ -180,8 +205,13 @@ public sealed class LaboratoryRoom : MonoBehaviour {
             case LaboratoryRoomId.WhiteCubes:
                 kind = LaboratoryCubeMachineKind.WhiteCubeRoomBuilder;
                 machineChildName = WhiteCubeMachineChildName;
+                EnsureWhiteCubeMachineScreens();
                 break;
             case LaboratoryRoomId.ColorCubes:
+                if (DisableLegacyColorIntakesWhenMachineIsAuthored()) {
+                    return;
+                }
+
                 kind = LaboratoryCubeMachineKind.ColorCubeUpgrade;
                 machineChildName = ColorCubeMachineChildName;
                 break;
@@ -211,6 +241,21 @@ public sealed class LaboratoryRoom : MonoBehaviour {
         LaboratoryCubeMachine machine = intake.AddComponent<LaboratoryCubeMachine>();
         machine.Configure(kind);
         intake.SetActive(true);
+    }
+
+    /// <summary>
+    /// Adds the screens and collect animation (<see cref="WhiteCubeMachine"/>) to the white-cube machine art
+    /// when the prefab does not have them. Play mode only.
+    /// </summary>
+    private void EnsureWhiteCubeMachineScreens() {
+        if (!Application.isPlaying || GetComponentInChildren<WhiteCubeMachine>(true) != null) {
+            return;
+        }
+
+        Transform machineArt = FindDescendant(transform, WhiteCubeMachineChildName);
+        if (machineArt != null && machineArt.GetComponent<MeshFilter>() != null) {
+            machineArt.gameObject.AddComponent<WhiteCubeMachine>();
+        }
     }
 
     private static Transform FindDescendant(Transform root, string childName) {

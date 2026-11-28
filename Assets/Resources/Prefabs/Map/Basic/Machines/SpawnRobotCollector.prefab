@@ -766,6 +766,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!33 &5829492666146016685
 MeshFilter:
@@ -879,7 +880,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1609973063076885466}
-  - component: {fileID: 8283642347418015154}
+  - component: {fileID: 6696059737240369231}
   m_Layer: 0
   m_Name: SpawnPoint
   m_TagString: Untagged
@@ -906,7 +907,7 @@ Transform:
   - {fileID: 2336945446648953975}
   m_Father: {fileID: 1602069322536624324}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &8283642347418015154
+--- !u!114 &6696059737240369231
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -915,22 +916,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 2399307372968590823}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c41349063de74355b6db676cab955f72, type: 3}
+  m_Script: {fileID: 11500000, guid: fe7569bc1246dcc4099ae7fc0a5bce21, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Game::MoveWithPlayerPosition
-  player: {fileID: 0}
-  trackingCenter: {fileID: 8436297422213598318}
-  roomManager: {fileID: 0}
-  activationZone: {fileID: 910000000000000104}
-  horizontalRange: 21.43
-  verticalRange: 20
-  maxLeft: 7.5
-  maxRight: 7.5
-  maxDown: 3
-  maxUp: 3
-  invertHorizontal: 0
-  invertVertical: 0
-  smoothTime: 0.1
+  m_EditorClassIdentifier: Game::WarpSurfaceFollower
+  surface: {fileID: 7749357651166174517}
+  vertexA: 12
+  vertexB: 16
+  vertexC: 15
+  weights: {x: 0.41695833, y: 0.31692046, z: 0.2661212}
+  restSurfaceLocal: {x: 9.539999, y: 0.00000016226734, z: 0.49000013}
+  worldOffset: {x: 0.0000009536743, y: -0.02000022, z: -0.00000014901161}
+  localOffset: {x: 0.0000009536743, y: -0.020000162, z: -0.00000014901161}
+  offsetIsLocal: 1
 --- !u!1 &4051602913359112641
 GameObject:
   m_ObjectHideFlags: 0
@@ -1627,6 +1624,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!33 &7749357651166174517
 MeshFilter:
@@ -2372,6 +2370,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!33 &6512255663390041594
 MeshFilter:
