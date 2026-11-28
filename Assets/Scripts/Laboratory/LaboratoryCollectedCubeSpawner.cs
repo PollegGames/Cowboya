@@ -173,6 +173,107 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
         return type == LaboratoryCubeType.White || !colorRoomChuteActive;
     }
 
+    /// <summary>
+    /// Puts a cube that fell out of the level back on this chute's drop point. The same cube
+    /// object is moved, so nothing is created or destroyed and the laboratory counts stay unchanged.
+    /// </summary>
+    public bool RespawnFallenCube(CubePickup cube) {
+        if (cube == null) {
+            return false;
+        }
+
+        cube.transform.SetPositionAndRotation(ComputeDropPosition(), GetPrefabRotation(cube));
+        Rigidbody2D body = cube.GetComponent<Rigidbody2D>();
+        if (body != null) {
+            body.position = cube.transform.position;
+            body.rotation = cube.transform.eulerAngles.z;
+        }
+
+        PrepareAsFreeCube(cube);
+        return true;
+    }
+
+    /// <summary>
+    /// Laboratory resource type of a cube: colored cubes carry a <see cref="CubeUpgrade"/>, the others are white.
+    /// </summary>
+    public static bool TryResolveCubeType(CubePickup cube, out LaboratoryCubeType type) {
+        type = LaboratoryCubeType.White;
+        if (cube == null) {
+            return false;
+        }
+
+        CubeUpgrade upgrade = cube.GetComponent<CubeUpgrade>();
+        if (upgrade == null) {
+            return true;
+        }
+
+        switch (upgrade.UpgradeType) {
+            case CubeUpgradeType.MaxHealth:
+                type = LaboratoryCubeType.MaxHealth;
+                return true;
+            case CubeUpgradeType.MaxEnergy:
+                type = LaboratoryCubeType.MaxEnergy;
+                return true;
+            case CubeUpgradeType.EnergyRecharge:
+                type = LaboratoryCubeType.EnergyRecharge;
+                return true;
+            case CubeUpgradeType.AttackDamage:
+                type = LaboratoryCubeType.AttackDamage;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// The active chute a fallen cube of this type goes back to: the chute that drops this type
+    /// (the colored-cube room chute for colored cubes once it is active), else any active chute.
+    /// </summary>
+    public static LaboratoryCollectedCubeSpawner FindRespawnSpawner(LaboratoryCubeType type) {
+        LaboratoryCollectedCubeSpawner[] spawners =
+            FindObjectsByType<LaboratoryCollectedCubeSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID);
+        bool colorRoomChuteActive = false;
+        foreach (LaboratoryCollectedCubeSpawner spawner in spawners) {
+            if (spawner.role == LaboratoryCubeSpawnerRole.ColorRoom) {
+                colorRoomChuteActive = true;
+                break;
+            }
+        }
+
+        LaboratoryCollectedCubeSpawner fallback = null;
+        foreach (LaboratoryCollectedCubeSpawner spawner in spawners) {
+            if (spawner.Presents(type, colorRoomChuteActive)) {
+                return spawner;
+            }
+
+            if (fallback == null) {
+                fallback = spawner;
+            }
+        }
+
+        return fallback;
+    }
+
+    private Vector3 ComputeDropPosition() {
+        Transform origin = spawnOrigin != null ? spawnOrigin : transform;
+        Vector3 position = origin.position;
+        position += Vector3.up * fallHeight;
+        position += Vector3.right * UnityEngine.Random.Range(-horizontalScatter, horizontalScatter);
+        position.z = ResolveSpawnDepth();
+        return position;
+    }
+
+    private Quaternion GetPrefabRotation(CubePickup cube) {
+        if (TryResolveCubeType(cube, out LaboratoryCubeType type)) {
+            CubePickup prefab = GetPrefab(type);
+            if (prefab != null) {
+                return prefab.transform.rotation;
+            }
+        }
+
+        return Quaternion.identity;
+    }
+
     private bool IsColorRoomChuteActive() {
         LaboratoryCollectedCubeSpawner[] spawners =
             FindObjectsByType<LaboratoryCollectedCubeSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
@@ -236,13 +337,7 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
             return false;
         }
 
-        Transform origin = spawnOrigin != null ? spawnOrigin : transform;
-        Vector3 spawnPosition = origin.position;
-        spawnPosition += Vector3.up * fallHeight;
-        spawnPosition += Vector3.right * UnityEngine.Random.Range(
-            -horizontalScatter,
-            horizontalScatter);
-        spawnPosition.z = ResolveSpawnDepth();
+        Vector3 spawnPosition = ComputeDropPosition();
 
         CubePickup cube = Instantiate(
             prefab,
