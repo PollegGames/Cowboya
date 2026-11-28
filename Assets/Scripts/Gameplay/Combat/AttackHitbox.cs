@@ -8,6 +8,8 @@ public class AttackHitbox : MonoBehaviour
     [SerializeField] private SpriteRenderer hitboxIndicator;
     [SerializeField] private Color activeColor = Color.red;
     [SerializeField] private Color inactiveColor = new Color(1f, 1f, 1f, 0f);
+    [SerializeField, Tooltip("Shows the coloured debug rectangle while attacking. The player uses its forearm glow instead.")]
+    private bool showIndicator = true;
 
     public int DamageCost = 5;
     private bool isActive = false;
@@ -78,6 +80,9 @@ public class AttackHitbox : MonoBehaviour
     private void UpdateIndicator(bool active)
     {
         if (hitboxIndicator != null)
+        {
+            hitboxIndicator.enabled = showIndicator;
             hitboxIndicator.color = active ? activeColor : inactiveColor;
+        }
     }
 }

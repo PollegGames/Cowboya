@@ -12,6 +12,15 @@ public class GrabHandAttractor : MonoBehaviour
     [SerializeField] private SpriteRenderer grabIndicator;
     [SerializeField] private Color activeColor = Color.green;
     [SerializeField] private Color inactiveColor = new Color(1f, 1f, 1f, 0f);
+    [SerializeField, Tooltip("Shows the coloured debug rectangle while grabbing. The player uses its forearm pincers instead.")]
+    private bool showIndicator = true;
+
+    private bool isActive;
+
+    /// <summary>
+    /// True between Activate and Deactivate (grab button held, or an object held).
+    /// </summary>
+    public bool IsActive => isActive;
 
     private void Awake()
     {
@@ -97,11 +106,13 @@ public class GrabHandAttractor : MonoBehaviour
 
     public void Activate()
     {
+        isActive = true;
         UpdateIndicator(true);
     }
 
     public void Deactivate()
     {
+        isActive = false;
         UpdateIndicator(false);
     }
 
@@ -129,6 +140,7 @@ public class GrabHandAttractor : MonoBehaviour
         Color targetColor = isActive ? activeColor : inactiveColor;
         if (grabIndicator != null)
         {
+            grabIndicator.enabled = showIndicator;
             grabIndicator.color = targetColor;
         }
     }
