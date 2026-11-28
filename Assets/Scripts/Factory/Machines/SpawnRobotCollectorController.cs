@@ -38,6 +38,10 @@ public class SpawnRobotCollectorController : MonoBehaviour {
     [SerializeField, Min(0.1f)] private float fallbackIntakeRadius = 0.8f;
     [SerializeField, Min(0f)] private float cargoIntakeMargin = 1.4f;
     [SerializeField, Min(1f)] private float abortReturnTimeout = 15f;
+    [Tooltip("How far toward the camera (world -Z) the collector is placed from its spawn point. The spawn point "
+        + "is glued to the machine art, which sits on the room wall; rooms are opaque meshes that write depth, "
+        + "so a collector left at the wall depth is hidden by the room. See Docs/Rendering_Depth_Convention.md.")]
+    [SerializeField, Min(0f)] private float collectorDepthOffset = SceneDepth.ActorOffsetFromWall;
 
     [Header("Panels")]
     [SerializeField] private Transform topPanel;
@@ -455,7 +459,22 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         if (body != null)
             collector.transform.position += point.position - body.transform.position;
 
+        // The 2D rig keeps this depth for its whole flight: put it in front of the room wall.
+        Vector3 position = collector.transform.position;
+        position.z = GetCollectorDepth();
+        collector.transform.position = position;
+
         Physics2D.SyncTransforms();
+    }
+
+    /// <summary>
+    /// World Z given to a spawned collector: the spawn point's depth moved toward the camera by
+    /// the collector depth offset, so the room's opaque geometry does not hide the sprites.
+    /// </summary>
+    public float GetCollectorDepth() {
+        Transform point = ResolveSpawnPoint();
+        float wallZ = point != null ? point.position.z : transform.position.z;
+        return SceneDepth.InFrontOf(wallZ, collectorDepthOffset);
     }
 
     private void SubscribeToActiveCollector() {

@@ -22,6 +22,7 @@ Index des documents. Les documents à la racine de `Docs/` décrivent l'état ac
 | [Generated_Map_Worker_Population.md](Generated_Map_Worker_Population.md) | Nombre de workers et worker collectors dans les niveaux générés. |
 | [Static_Level_Robot_Pathfinding_Design.md](Static_Level_Robot_Pathfinding_Design.md) | Graphe de waypoints des niveaux faits à la main. |
 | [Minimap_Room_Preview_Visual_Guide.md](Minimap_Room_Preview_Visual_Guide.md) | Style visuel des salles dans la minimap. |
+| [Rendering_Depth_Convention.md](Rendering_Depth_Convention.md) | Profondeur (Z) des salles, machines et acteurs : pourquoi l'order in layer ne suffit pas, outil d'audit. |
 
 ## Robots et usine
 
