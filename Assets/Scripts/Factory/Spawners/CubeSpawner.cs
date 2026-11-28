@@ -46,7 +46,8 @@ public class CubeSpawner : MonoBehaviour
             return null;
         }
 
-        position.z = 0.01f;
+        // Rooms and machines are opaque meshes that write depth: spawn in front of them (actor depth).
+        position.z = SceneDepth.InFrontOf(parent.position.z, SceneDepth.ActorOffsetFromWall);
 
         CubePickup cube = Instantiate(prefab, position, rotation, parent);
         cube.SetFollowTarget(parent);
