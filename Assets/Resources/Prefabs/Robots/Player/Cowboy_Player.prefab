@@ -947,6 +947,7 @@ MonoBehaviour:
   hitboxIndicator: {fileID: 4132247551981841143}
   activeColor: {r: 1, g: 0, b: 0, a: 1}
   inactiveColor: {r: 1, g: 1, b: 1, a: 0}
+  showIndicator: 0
   DamageCost: 5
 --- !u!212 &4132247551981841143
 SpriteRenderer:
@@ -1018,6 +1019,7 @@ GameObject:
   - component: {fileID: 3165092934164346515}
   - component: {fileID: 955508411169739645}
   - component: {fileID: 7967438221017501908}
+  - component: {fileID: 3000000000000000002}
   m_Layer: 6
   m_Name: RHand_Bone
   m_TagString: Player
@@ -1489,6 +1491,7 @@ MonoBehaviour:
   grabIndicator: {fileID: 7637561497877712922}
   activeColor: {r: 0, g: 1, b: 0, a: 1}
   inactiveColor: {r: 1, g: 1, b: 1, a: 0}
+  showIndicator: 0
 --- !u!212 &7637561497877712922
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -5194,6 +5197,7 @@ MonoBehaviour:
   grabIndicator: {fileID: 640722012672716629}
   activeColor: {r: 0, g: 1, b: 0, a: 1}
   inactiveColor: {r: 1, g: 1, b: 1, a: 0}
+  showIndicator: 0
 --- !u!212 &640722012672716629
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -5901,6 +5905,7 @@ GameObject:
   - component: {fileID: 8228691237150781079}
   - component: {fileID: 7036240784700489952}
   - component: {fileID: 7995227345901928357}
+  - component: {fileID: 3000000000000000001}
   m_Layer: 6
   m_Name: LHand_Bone
   m_TagString: Player
@@ -6600,6 +6605,7 @@ MonoBehaviour:
   hitboxIndicator: {fileID: 4673768980712619177}
   activeColor: {r: 1, g: 0, b: 0, a: 1}
   inactiveColor: {r: 1, g: 1, b: 1, a: 0}
+  showIndicator: 0
   DamageCost: 5
 --- !u!212 &4673768980712619177
 SpriteRenderer:
@@ -7589,3 +7595,79 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::WalkDiagnostics
   logEnabled: 0
   reportInterval: 2
+--- !u!114 &3000000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6951127743000193460}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79aaa0b0cb514be581e86c814e61b24d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::ForearmFeedbackVisual
+  grabSource: {fileID: 7188823022608617133}
+  attackSource: {fileID: 2100407492355001472}
+  grabController: {fileID: 8531461874275066794}
+  arm: 0
+  pincerMesh: {fileID: 0}
+  pincerMaterial: {fileID: 2100000, guid: 4ab0db3d627c46d199d4a6a8dcd7b804, type: 2}
+  pincerColor: {r: 0.62, g: 0.65, b: 0.7, a: 1}
+  upperPincer: {fileID: 0}
+  lowerPincer: {fileID: 0}
+  extendDuration: 0.12
+  retractDuration: 0.1
+  retractedOffset: {x: 1.15, y: 0.1}
+  extendedOffset: {x: 1.3, y: 0.3}
+  openAngle: 35
+  holdAngle: 8
+  pincerScale: 0.6
+  sortingOrderOffset: -1
+  fallbackSortingOrder: 20
+  forearmRenderers:
+  - {fileID: 2248364049748299357}
+  glowColor: {r: 1, g: 0.85, b: 0.55, a: 1}
+  glowIntensity: 1.8
+  flashBoost: 1
+  flashDuration: 0.08
+  glowFadeIn: 0.04
+  glowFadeOut: 0.15
+--- !u!114 &3000000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 845875504268405731}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79aaa0b0cb514be581e86c814e61b24d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::ForearmFeedbackVisual
+  grabSource: {fileID: 7355040999399552058}
+  attackSource: {fileID: 7698228982328499187}
+  grabController: {fileID: 8531461874275066794}
+  arm: 1
+  pincerMesh: {fileID: 0}
+  pincerMaterial: {fileID: 2100000, guid: 4ab0db3d627c46d199d4a6a8dcd7b804, type: 2}
+  pincerColor: {r: 0.62, g: 0.65, b: 0.7, a: 1}
+  upperPincer: {fileID: 0}
+  lowerPincer: {fileID: 0}
+  extendDuration: 0.12
+  retractDuration: 0.1
+  retractedOffset: {x: 1.15, y: 0.1}
+  extendedOffset: {x: 1.3, y: 0.3}
+  openAngle: 35
+  holdAngle: 8
+  pincerScale: 0.6
+  sortingOrderOffset: -1
+  fallbackSortingOrder: 20
+  forearmRenderers:
+  - {fileID: 4505250746752143809}
+  glowColor: {r: 1, g: 0.85, b: 0.55, a: 1}
+  glowIntensity: 1.8
+  flashBoost: 1
+  flashDuration: 0.08
+  glowFadeIn: 0.04
+  glowFadeOut: 0.15
