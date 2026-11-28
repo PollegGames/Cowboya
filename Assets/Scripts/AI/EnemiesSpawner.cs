@@ -850,6 +850,7 @@ public sealed class WorkerWorkAnimationController : MonoBehaviour
 
     private bool isPlayingWorkAnimation;
     private bool missingStateReported;
+    private WorkerSlotReturn slotReturn;
 
     private void Awake()
     {
@@ -893,13 +894,26 @@ public sealed class WorkerWorkAnimationController : MonoBehaviour
             return false;
         if (stateController == null || stateController.CurrentState != RobotState.Alive)
             return false;
+        // Moved out of its work slot (grabbed, pushed...): no work animation until it is back.
+        if (slotReturn != null && slotReturn.IsAwayFromSlot)
+            return false;
 
         RobotTask currentTask = heart.CurrentTask;
         return currentTask != null && currentTask.Type == RobotTaskType.WorkAtMachine;
     }
 
+    /// <summary>
+    /// Links the component that tracks whether the worker is out of its work slot.
+    /// </summary>
+    public void BindSlotReturn(WorkerSlotReturn source)
+    {
+        slotReturn = source;
+    }
+
     private void ResolveReferences()
     {
+        if (slotReturn == null)
+            slotReturn = GetComponent<WorkerSlotReturn>();
         if (animator == null)
             animator = GetComponentInChildren<Animator>(true);
         if (heart == null)
