@@ -15,6 +15,12 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private float maximumGrabAcceleration = 70f;
     [SerializeField, Min(0f)] private float releaseVelocityLimit = 12f;
 
+    [Header("Grab Resistance")]
+    [SerializeField, Tooltip("Auto uses the robot role: Security Guard < Follower < Boss. Workers and other robots keep the normal grab.")]
+    private EnemyGrabResistanceType resistanceType = EnemyGrabResistanceType.Auto;
+    [SerializeField, Tooltip("Per-type resistance values. Empty = the shared asset in Resources/Gameplay, or built-in defaults.")]
+    private EnemyGrabResistanceSettings resistanceSettings;
+
     [SerializeField, Min(0f), Tooltip("Seconds the released robot stays limp before its puppet binder resumes.")]
     private float releaseRagdollSeconds = 0.4f;
 
@@ -50,11 +56,26 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private readonly List<(Collider2D Own, Collider2D Holder)> ignoredHolderPairs = new List<(Collider2D, Collider2D)>();
     private float holderCollisionRestoreTime = -1f;
     private float holderCollisionRestoreDeadline = -1f;
+    private EnemyGrabResistanceProfile activeResistance = EnemyGrabResistance.None;
+    private Vector2 resistanceAnchor;
+    private float resistedMass;
+    private float activeBodyOriginalDamping;
+    private bool activeBodyDampingChanged;
 
     public event Action<EnemyGrabbable> OnGrabStarted;
     public event Action<EnemyGrabbable> OnGrabEnded;
 
     public bool IsGrabbed => grabbed;
+
+    /// <summary>
+    /// Resistance profile of the current grab (the unchanged grab when not held).
+    /// </summary>
+    public EnemyGrabResistanceProfile ActiveResistance => activeResistance;
+
+    /// <summary>
+    /// Point the held robot is pulled back toward (where it was grabbed, giving way over time).
+    /// </summary>
+    public Vector2 ResistanceAnchor => resistanceAnchor;
 
     private struct PausedBehaviour
     {
@@ -99,6 +120,11 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
         }
     }
 
+    private void FixedUpdate()
+    {
+        ApplyResistance(Time.fixedDeltaTime);
+    }
+
     public bool CanBeGrabbed(Inventory inventory)
     {
         _ = inventory;
@@ -138,11 +164,13 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
         }
 
         grabbed = true;
+        activeResistance = ResolveResistanceProfile();
         StopRobotActions();
         PauseRobotBehaviours();
         ReleaseFrozenRotations();
         IgnoreHolderCollisions(grabParent);
         EnableJoint(grabParent.position);
+        BeginResistance();
         OnGrabStarted?.Invoke(this);
     }
 
@@ -208,6 +236,87 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Resistance type this robot uses when grabbed: the inspector override, else its role.
+    /// </summary>
+    public EnemyGrabResistanceType ResolveResistanceType()
+    {
+        if (resistanceType != EnemyGrabResistanceType.Auto)
+        {
+            return resistanceType;
+        }
+
+        CacheReferences();
+        return heart != null
+            ? EnemyGrabResistance.FromRole(heart.Role)
+            : EnemyGrabResistanceType.None;
+    }
+
+    /// <summary>
+    /// Forces a resistance type (Auto = follow the robot role). Applies from the next grab.
+    /// </summary>
+    public void SetResistanceType(EnemyGrabResistanceType type)
+    {
+        resistanceType = type;
+    }
+
+    private EnemyGrabResistanceProfile ResolveResistanceProfile()
+    {
+        EnemyGrabResistanceType type = ResolveResistanceType();
+        if (type == EnemyGrabResistanceType.None || type == EnemyGrabResistanceType.Auto)
+        {
+            return EnemyGrabResistance.None;
+        }
+
+        return EnemyGrabResistanceSettings.Resolve(resistanceSettings, type);
+    }
+
+    private void BeginResistance()
+    {
+        if (activeBody == null)
+        {
+            return;
+        }
+
+        resistanceAnchor = activeBody.position;
+        resistedMass = CalculateDynamicMass();
+
+        if (activeResistance.HeldLinearDamping > 0f)
+        {
+            activeBodyOriginalDamping = activeBody.linearDamping;
+            activeBody.linearDamping = Mathf.Max(activeBodyOriginalDamping, activeResistance.HeldLinearDamping);
+            activeBodyDampingChanged = true;
+        }
+    }
+
+    private void ApplyResistance(float deltaTime)
+    {
+        if (!grabbed || activeBody == null || !activeResistance.HasPullBack)
+        {
+            return;
+        }
+
+        Vector2 bodyPosition = activeBody.position;
+        resistanceAnchor = EnemyGrabResistance.StepAnchor(resistanceAnchor, bodyPosition, activeResistance, deltaTime);
+        Vector2 acceleration = EnemyGrabResistance.ComputePullBackAcceleration(bodyPosition, resistanceAnchor, activeResistance);
+        if (acceleration != Vector2.zero)
+        {
+            activeBody.AddForce(acceleration * resistedMass, ForceMode2D.Force);
+        }
+    }
+
+    private void EndResistance()
+    {
+        if (activeBodyDampingChanged && activeBody != null)
+        {
+            activeBody.linearDamping = activeBodyOriginalDamping;
+        }
+
+        activeBodyDampingChanged = false;
+        activeResistance = EnemyGrabResistance.None;
+        resistedMass = 0f;
     }
 
     private void CacheReferences()
@@ -439,6 +548,12 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
             return 0f;
         }
 
+        float baseForce = Mathf.Min(maxForce, CalculateDynamicMass() * maximumGrabAcceleration);
+        return EnemyGrabResistance.ScaleGrabForce(baseForce, activeResistance);
+    }
+
+    private float CalculateDynamicMass()
+    {
         float totalDynamicMass = 0f;
         Rigidbody2D[] bodies = GetComponentsInChildren<Rigidbody2D>(true);
         for (int i = 0; i < bodies.Length; i++)
@@ -455,7 +570,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
             totalDynamicMass = activeBody.mass;
         }
 
-        return Mathf.Min(maxForce, totalDynamicMass * maximumGrabAcceleration);
+        return totalDynamicMass;
     }
 
     private void DisableJoint()
@@ -501,6 +616,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
 
         grabbed = false;
         DisableJoint();
+        EndResistance();
         if (applyThrow)
         {
             ApplyThrow(throwForce);
