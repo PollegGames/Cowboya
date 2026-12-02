@@ -5668,8 +5668,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6714ef3f534e458b819a1e41a433004c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game::LiftUpdraft2D
-  upAcceleration: 25
-  maxUpSpeed: 0
+  riseSpeed: 9
+  maxAcceleration: 35
+  response: 10
+  brakeZoneHeight: 3.5
+  coastHeight: 2.5
+  maxBrakeDeceleration: 35
   affectedLayers:
     serializedVersion: 2
     m_Bits: 192
