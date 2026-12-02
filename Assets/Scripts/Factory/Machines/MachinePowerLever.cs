@@ -4,16 +4,34 @@ using UnityEngine;
 /// Two-position power lever of a machine: up = ON, down = OFF. Unlike the spring-back
 /// <see cref="UpgradeMachineLever"/>, it stays where it is left.
 /// The player moves it by grabbing it and moving the hand up or down, or by pushing it with a
-/// hand (any collider under a <see cref="ToggleBox"/>). The handle rotates around its pivot
-/// and follows the machine when something else switches it (guard reactivation, power off...).
+/// hand (any collider under a <see cref="ToggleBox"/>). The handle either rotates around its
+/// pivot (<see cref="LeverMotion.Rotate"/>) or slides between two local positions
+/// (<see cref="LeverMotion.Slide"/>, a slider in a drawn slot), and follows the machine when
+/// something else switches it (guard reactivation, power off...).
 /// Put it on an object with a trigger Collider2D on a layer the player can grab.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
 {
+    /// <summary>How the handle shows the lever position.</summary>
+    public enum LeverMotion
+    {
+        Rotate,
+        Slide
+    }
+
     [SerializeField] private BaseMachine machine;
-    [Tooltip("Rotating part of the lever; rotates around its own origin (the pivot).")]
+    [Tooltip("Moving part of the lever: rotates around its own origin, or slides between Up/Down Local Position.")]
     [SerializeField] private Transform handle;
+    [SerializeField] private LeverMotion motion = LeverMotion.Rotate;
+    [Tooltip("Slide: handle local position in the up (ON) position.")]
+    [SerializeField] private Vector3 upLocalPosition;
+    [Tooltip("Slide: handle local position in the down (OFF) position.")]
+    [SerializeField] private Vector3 downLocalPosition;
+    [Tooltip("Optional renderer showing the drawn ON/OFF art; gets On/Off Material with the machine state.")]
+    [SerializeField] private Renderer stateArt;
+    [SerializeField] private Material onMaterial;
+    [SerializeField] private Material offMaterial;
     [Tooltip("Optional knob/indicator mesh tinted with the machine state (base color of its material).")]
     [SerializeField] private Renderer stateIndicator;
     [SerializeField] private Color onColor = new Color(0.2f, 0.85f, 0.3f, 1f);
@@ -63,6 +81,21 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
         BindMachine();
         SnapToMachineState();
     }
+
+    /// <summary>Switches the handle to sliding between two local positions. Used by tests and builders.</summary>
+    public void ConfigureSlide(Vector3 upPosition, Vector3 downPosition, Renderer art = null,
+        Material artOn = null, Material artOff = null)
+    {
+        motion = LeverMotion.Slide;
+        upLocalPosition = upPosition;
+        downLocalPosition = downPosition;
+        stateArt = art;
+        onMaterial = artOn;
+        offMaterial = artOff;
+        ApplyVisual();
+    }
+
+    public LeverMotion Motion => motion;
 
     private void Awake()
     {
@@ -243,16 +276,29 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
     private void ApplyVisual()
     {
         if (handle != null)
-            handle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(upAngle, downAngle, position));
+        {
+            if (motion == LeverMotion.Slide)
+                handle.localPosition = Vector3.Lerp(upLocalPosition, downLocalPosition, position);
+            else
+                handle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(upAngle, downAngle, position));
+        }
         ApplyIndicator();
     }
 
     private void ApplyIndicator()
     {
+        bool on = machine != null ? machine.IsOn : IsUp;
+
+        if (stateArt != null)
+        {
+            Material art = on ? onMaterial : offMaterial;
+            if (art != null && stateArt.sharedMaterial != art)
+                stateArt.sharedMaterial = art;
+        }
+
         if (stateIndicator == null)
             return;
 
-        bool on = machine != null ? machine.IsOn : IsUp;
         Color color = on ? onColor : offColor;
         indicatorBlock ??= new MaterialPropertyBlock();
         stateIndicator.GetPropertyBlock(indicatorBlock);

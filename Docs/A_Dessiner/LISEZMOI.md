@@ -19,9 +19,6 @@ Tu peux aussi les agrandir, à condition de garder les proportions.
 
 | Fichier | Taille | Pièce |
 |---|---|---|
-| `Levier_Socle.png` | 270 × 360 | socle fixe du levier |
-| `Levier_Tige.png` | 128 × 1024 | tige, verticale, pivot en bas |
-| `Levier_Boule.png` | 168 × 168 | boule (teintée vert/rouge par le jeu : garde-la claire) |
 | `BoutonUrgence_Boitier.png` | 300 × 300 | boîtier jaune |
 | `BoutonUrgence_Champignon.png` | 270 × 180 | champignon rouge (ovale) |
 | `BoutonUrgence_Voyant.png` | 128 × 128 | voyant (teinté par le jeu : garde-le clair) |
@@ -39,23 +36,11 @@ Les autres PNG à la racine de ce dossier sont des **captures en jeu**, pour voi
 - Mets tes fichiers où tu veux dans `Assets/Resources/Furnitures/` (comme tes autres dessins de machines) et dis-le-moi :
   je les branche.
 
-## 1. Levier ON/OFF — machine Worker (`WorkingDesk`)
+## 1. Interrupteur ON/OFF — machine Worker (`WorkingDesk`) — FAIT
 
-Captures : `01_Levier_contexte_ON.png`, `02_Levier_zoom_ON.png`, `03_Levier_zoom_OFF.png`
-
-Le joueur l'attrape ou le pousse avec la main. **En haut = ON, en bas = OFF.** La tige tourne autour du centre du socle.
-
-| Pièce | Taille en jeu | Proportions | Taille conseillée | Matériau |
-|---|---|---|---|---|
-| Socle (fixe) | 0,45 × 0,60 | 3 : 4 | 90 × 120 px (ou 300 × 400) | `PowerLeverBase.mat` |
-| Tige (tourne) | 0,10 × 0,80 | 1 : 8 | 40 × 320 px | `PowerLeverHandle.mat` |
-| Boule au bout | 0,28 de diamètre | rond | 120 × 120 px | `PowerLeverKnob.mat` |
-
-- La boule est **teintée par le jeu** : verte en ON, rouge en OFF. Dessine-la **en gris clair ou blanc** (avec ombres et reflets) :
-  la couleur se multiplie avec ton dessin.
-- La tige est dessinée **verticale**, la boule en haut, le pivot en bas.
-- À noter : ta machine a déjà une glissière dessinée (« H…0 ») juste à côté. Tu peux soit dessiner le levier pour
-  qu'il remplace cette glissière, soit me dire de le déplacer dessus.
+Branché avec tes dessins `ButtonWorkerMachineOn.png` / `ButtonWorkerMachineOff.png` : un curseur qui glisse dans
+la glissière dessinée sur la machine (« H…0 »). En haut, vert = ON ; en bas, rouge = OFF. Le joueur le pousse
+ou l'attrape avec la main. Plus rien à dessiner.
 
 ## 2. Bouton d'arrêt d'urgence — machines Rest, Security, Spawn
 

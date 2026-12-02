@@ -148,62 +148,55 @@ public class MachinePowerLeverTests
     }
 
     [Test]
-    public void WorkingDesk_PowerLeverArtIsMeshOnly()
+    public void WorkingDesk_PowerSliderShowsTheUserDrawings()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorkingDeskPath);
         MachinePowerLever lever = prefab.GetComponentInChildren<MachinePowerLever>(true);
         Assert.IsNotNull(lever);
+        Assert.AreEqual(MachinePowerLever.LeverMotion.Slide, lever.Motion, "The worker machine switch is a slider in the drawn slot.");
+        Assert.IsEmpty(lever.GetComponentsInChildren<SpriteRenderer>(true), "Switch art is mesh only.");
 
-        Assert.IsEmpty(lever.GetComponentsInChildren<SpriteRenderer>(true), "Lever art is mesh only, ready for hand-drawn textures.");
+        Transform art = lever.Handle.Find("SliderArt");
+        Assert.IsNotNull(art, "SliderArt under the handle.");
+        Assert.IsNotNull(art.GetComponent<MeshFilter>().sharedMesh);
 
-        foreach (string part in new[] { "LeverBase", "Handle/HandleArt", "Handle/Knob" })
-        {
-            Transform art = lever.transform.Find(part);
-            Assert.IsNotNull(art, part);
-            Assert.IsNotNull(art.GetComponent<MeshFilter>(), part);
-            MeshRenderer renderer = art.GetComponent<MeshRenderer>();
-            Assert.IsNotNull(renderer, part);
-            Assert.IsNotNull(renderer.sharedMaterial, part);
-        }
+        var so = new SerializedObject(lever);
+        var onMaterial = (Material)so.FindProperty("onMaterial").objectReferenceValue;
+        var offMaterial = (Material)so.FindProperty("offMaterial").objectReferenceValue;
+        Assert.IsNotNull(onMaterial);
+        Assert.IsNotNull(offMaterial);
+        StringAssert.EndsWith("ButtonWorkerMachineOn.png", AssetDatabase.GetAssetPath(onMaterial.mainTexture));
+        StringAssert.EndsWith("ButtonWorkerMachineOff.png", AssetDatabase.GetAssetPath(offMaterial.mainTexture));
+        Assert.AreSame(art.GetComponent<Renderer>(), so.FindProperty("stateArt").objectReferenceValue);
+
+        Vector3 up = so.FindProperty("upLocalPosition").vector3Value;
+        Vector3 down = so.FindProperty("downLocalPosition").vector3Value;
+        Assert.Greater(up.y, down.y, "ON is at the top of the slot.");
     }
 
     [Test]
-    public void WorkingDesk_PowerLeverUvsCoverWholeTexture()
+    public void Slide_MovesHandleBetweenPositions_AndSwapsArtWithMachineState()
     {
-        // A hand-drawn texture must map once, upright, on each part (UV 0..1, bottom-left to top-right).
-        GameObject root = PrefabUtility.LoadPrefabContents(WorkingDeskPath);
-        try
-        {
-            Transform lever = root.GetComponentInChildren<MachinePowerLever>(true).transform;
-            foreach (string part in new[] { "LeverBase", "Handle/HandleArt", "Handle/Knob" })
-            {
-                Mesh mesh = lever.Find(part).GetComponent<MeshFilter>().sharedMesh;
-                Assert.IsNotNull(mesh, part);
+        FactoryMachine machine = CreateMachine();
+        MachinePowerLever lever = CreateLever(machine, out Transform handle);
+        var artObject = new GameObject("Art");
+        created.Add(artObject);
+        Renderer art = artObject.AddComponent<MeshRenderer>();
+        var on = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+        var off = new Material(on);
 
-                Vector2 min = Vector2.positiveInfinity;
-                Vector2 max = Vector2.negativeInfinity;
-                Vector3[] vertices = mesh.vertices;
-                Vector2[] uvs = mesh.uv;
-                for (int i = 0; i < uvs.Length; i++)
-                {
-                    min = Vector2.Min(min, uvs[i]);
-                    max = Vector2.Max(max, uvs[i]);
-                    if (vertices[i].x > 0.4f)
-                        Assert.Greater(uvs[i].x, 0.5f, part + ": texture mirrored horizontally");
-                    if (vertices[i].y > 0.4f)
-                        Assert.Greater(uvs[i].y, 0.5f, part + ": texture upside down");
-                }
+        lever.ConfigureSlide(new Vector3(0f, 0.5f, 0f), new Vector3(0f, -0.5f, 0f), art, on, off);
+        lever.SetLeverPosition(0f);
+        Assert.AreEqual(0.5f, handle.localPosition.y, 0.001f);
+        Assert.AreSame(on, art.sharedMaterial);
 
-                Assert.AreEqual(0f, min.x, 0.01f, part);
-                Assert.AreEqual(0f, min.y, 0.01f, part);
-                Assert.AreEqual(1f, max.x, 0.01f, part);
-                Assert.AreEqual(1f, max.y, 0.01f, part);
-            }
-        }
-        finally
-        {
-            PrefabUtility.UnloadPrefabContents(root);
-        }
+        lever.SetLeverPosition(1f);
+        Assert.AreEqual(-0.5f, handle.localPosition.y, 0.001f);
+        Assert.IsFalse(machine.IsOn);
+        Assert.AreSame(off, art.sharedMaterial);
+
+        Object.DestroyImmediate(on);
+        Object.DestroyImmediate(off);
     }
 
     private FactoryMachine CreateMachine()
