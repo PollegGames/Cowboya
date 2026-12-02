@@ -535,9 +535,10 @@ public class CowboyGrabController : MonoBehaviour
             return PickupType.SecurityBadge;
         }
 
-        if (grabbable is BatteryPickup)
+        if (grabbable is BatteryPickup battery)
         {
-            return PickupType.Battery;
+            // A bonus battery (battery machine) is used up when grabbed: it never takes the battery slot.
+            return battery.LevelMaxEnergyBonus > 0f ? (PickupType?)null : PickupType.Battery;
         }
 
         return null;

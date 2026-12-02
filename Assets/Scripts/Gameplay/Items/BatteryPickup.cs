@@ -6,6 +6,13 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
     [Header("Health settings")]
     [SerializeField] private float healthGain = 10f;
 
+    [Header("Level energy bonus")]
+    [Tooltip("Max energy given to the player for the current level when they pick the battery up (0 = none). "
+        + "Set by the battery machine on the batteries it sells; given once, then the battery is used up.")]
+    [SerializeField, Min(0f)] private float levelMaxEnergyBonus = 0f;
+    [Tooltip("Also fills the added energy.")]
+    [SerializeField] private bool fillLevelEnergyBonus = true;
+
     [Header("Attachment")]
     [Tooltip("Controls how quickly the battery eases toward its follow target when attached.")]
     [SerializeField, Range(1f, 40f)] private float followLerpSpeed = 20f;
@@ -74,6 +81,47 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
 
     private Inventory ownerInventory;
     private SpriteRenderer[] spriteRenderers;
+    private bool parked;
+    private bool consumed;
+    private PlayerRunStats runStatsOverride;
+
+    /// <summary>Max energy this battery gives the player for the current level (0 = none).</summary>
+    public float LevelMaxEnergyBonus => levelMaxEnergyBonus;
+
+    /// <summary>True while the battery waits, held in place, where it appeared (machine hatch).</summary>
+    public bool IsParked => parked;
+
+    /// <summary>True once the player picked it up and got its level energy bonus.</summary>
+    public bool IsConsumed => consumed;
+
+    /// <summary>
+    /// Makes this battery give <paramref name="amount"/> max energy for the current level when the player picks
+    /// it up. <paramref name="runStats"/> replaces the run's stats (tests); null uses the run's.
+    /// </summary>
+    public void ConfigureLevelEnergyBonus(float amount, bool fillEnergy, PlayerRunStats runStats = null)
+    {
+        levelMaxEnergyBonus = Mathf.Max(0f, amount);
+        fillLevelEnergyBonus = fillEnergy;
+        runStatsOverride = runStats;
+    }
+
+    /// <summary>
+    /// Holds the battery still where it is (no gravity) until it is grabbed; it then falls normally if dropped.
+    /// </summary>
+    public void Park()
+    {
+        if (rb == null)
+            rb = GetComponent<Rigidbody2D>();
+        if (rb == null)
+            return;
+
+        if (!parked)
+            CacheOriginalPhysicsState();
+        parked = true;
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        rb.linearVelocity = Vector2.zero;
+        rb.angularVelocity = 0f;
+    }
 
     private void CacheOriginalPhysicsState()
     {
@@ -142,6 +190,13 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
 
     public bool CanBeGrabbed(Inventory inventory)
     {
+        if (consumed)
+            return false;
+
+        // A bonus battery is used up on pickup and never takes the battery slot.
+        if (levelMaxEnergyBonus > 0f)
+            return true;
+
         if (inventory != null)
         {
             var held = inventory.GetItem(PickupType.Battery);
@@ -160,6 +215,9 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
         }
 
         var player = grabParent.GetComponentInParent<PlayerMovementController>();
+
+        if (TryConsumeLevelEnergyBonus(grabParent, player))
+            return;
 
         Inventory inventory = null;
         if (player != null)
@@ -212,7 +270,10 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
 
         if (rb != null)
         {
-            CacheOriginalPhysicsState();
+            // A parked battery keeps the physics it had before being parked, so it falls when dropped.
+            if (!parked)
+                CacheOriginalPhysicsState();
+            parked = false;
             rb.simulated = true;
             rb.bodyType = RigidbodyType2D.Kinematic;
             rb.gravityScale = 0f;
@@ -268,6 +329,49 @@ public class BatteryPickup : MonoBehaviour, IGrabbable
         }
 
         ApplySortingOrder(heldSortingOrder);
+    }
+
+    /// <summary>
+    /// When this battery carries a level energy bonus and the player grabs it: gives the bonus (max energy for
+    /// the current level, see <see cref="BatteryMachine.GrantLevelMaxEnergy"/>) and uses the battery up, so it
+    /// never fills the battery slot. Returns true when the battery was consumed.
+    /// </summary>
+    private bool TryConsumeLevelEnergyBonus(Transform grabParent, PlayerMovementController player)
+    {
+        if (consumed || levelMaxEnergyBonus <= 0f || player == null)
+            return false;
+
+        RobotStateController holderState = grabParent.GetComponentInParent<RobotStateController>();
+        if (holderState == null)
+            holderState = player.GetComponent<RobotStateController>();
+        if (holderState == null || holderState.Stats == null)
+            return false;
+
+        PlayerRunStats runStats = BatteryMachine.ResolveRunStats(runStatsOverride);
+        if (!BatteryMachine.GrantLevelMaxEnergy(runStats, holderState.Stats, levelMaxEnergyBonus, fillLevelEnergyBonus))
+            return false;
+
+        consumed = true;
+        parked = false;
+        attached = false;
+        if (ownerInventory != null)
+        {
+            ownerInventory.RemoveItem(PickupType.Battery);
+            ownerInventory = null;
+        }
+
+        Debug.Log($"[{nameof(BatteryPickup)}] '{name}' gave +{levelMaxEnergyBonus} max energy for this level.", this);
+        if (Application.isPlaying)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+        else
+        {
+            DestroyImmediate(gameObject);
+        }
+
+        return true;
     }
 
     public void OnAttract(Vector2 attractPoint)

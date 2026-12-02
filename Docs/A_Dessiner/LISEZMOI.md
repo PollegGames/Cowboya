@@ -89,30 +89,18 @@ Pendant le grab, deux petites pinces sortent des côtés de l'avant-bras et s'ou
 - Dessine **une seule pince, la pointe vers la droite**, la base (attache) à gauche. La pince du bas est la même, retournée.
 - Elle est affichée **derrière** l'avant-bras, pour donner l'impression qu'elle en sort.
 
-## 4. Machine à batteries — EN ATTENTE
+## 4. Machine à batteries — FAITE avec ton dessin
 
-Mise de côté : tu dessines toi-même le distributeur. Les batteries +10 à +40 existent déjà
-(`Assets/Resources/Prefabs/IntereableObjects/Battery+10` … `+40`). Idée retenue : 4 boutons, un par batterie ;
-la batterie achetée tombe en bas de la machine et le joueur la ramasse. Le tableau ci-dessous décrit
-seulement la version provisoire actuelle.
+Ton dessin `Assets/Resources/Furnitures/BatteriesVendorMachine.png` est en place (prefab
+`Prefabs/Map/Basic/Machines/BatteryMachine.prefab`, posé dans `ROOM_Furnace`, à droite du four). Plus rien à dessiner.
 
-Capture : `09_MachineBatteries_contexte.png`. La machine n'est encore placée dans aucune salle : pour la capture,
-je l'ai posée temporairement à côté de la machine Rest.
-
-Le joueur achète avec ses engrenages de l'énergie max en plus, pour le niveau en cours : +10, +20, +30, +40.
-
-| Pièce | Taille en jeu | Proportions | Taille conseillée | Matériau |
-|---|---|---|---|---|
-| Corps de la machine | 3,20 × 2,00 | 8 : 5 | 640 × 400 px (ou 1600 × 1000) | `BatteryMachine/BatteryMachineBody_Placeholder.mat` |
-| Batterie +10 | 0,42 × 0,48 | ≈ 7 : 8 | 84 × 96 px | `BatteryMachine/BatteryMachineButton_Placeholder.mat` |
-| Batterie +20 | 0,42 × 0,60 | 7 : 10 | 84 × 120 px | (même matériau) |
-| Batterie +30 | 0,42 × 0,72 | 7 : 12 | 84 × 144 px | (même matériau) |
-| Batterie +40 | 0,42 × 0,84 | 1 : 2 | 84 × 168 px | (même matériau) |
-
-- Les 4 batteries partagent un matériau. Tu peux dessiner **4 batteries différentes** (je leur ferai chacune leur matériau)
-  ou **une seule**, étirée selon la taille.
-- Les prix (« 5 G », « 10 G »…) et les « +10 » sont du **texte** affiché par le jeu : ne les dessine pas.
-  Prévois juste une zone sous chaque batterie.
+- Les 4 boutons dessinés (1 à 4) sont des zones invisibles : 1 = +10 (5 engrenages), 2 = +20 (10), 3 = +30 (15),
+  4 = +40 (20). Un rectangle vert (achat) ou rouge (refus) clignote sur le bouton pressé.
+- La batterie achetée (tes prefabs `Battery+10` … `+40`) apparaît dans la trappe en bas à gauche ; en la ramassant,
+  le joueur gagne l'énergie max pour le niveau en cours.
+- Si tu redessines la machine en déplaçant les boutons ou la trappe, dis-le-moi : leurs positions sont mesurées sur le
+  dessin (`BatteryMachine.ButtonCenters` / `HatchCenter`), puis `Cowboya > Economy > Bake Battery Machine`.
+- La capture `09_MachineBatteries_contexte.png` montre l'ancienne version provisoire.
 
 ## Rien à dessiner
 

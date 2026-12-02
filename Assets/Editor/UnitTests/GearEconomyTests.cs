@@ -3,7 +3,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Gears dropped by robots, their collection, the rare battery drop and the battery machine.</summary>
+/// <summary>Gears dropped by robots, their collection and the rare battery drop (battery machine: BatteryVendorMachineTests).</summary>
 public class GearEconomyTests {
     private readonly List<Object> created = new List<Object>();
 
@@ -169,176 +169,6 @@ public class GearEconomyTests {
         Assert.AreEqual(3, changes);
     }
 
-    // ---------- Battery machine ----------
-
-    [Test]
-    public void Purchase_RefusedWithoutEnoughGears() {
-        PlayerRunStats stats = NewRunStats();
-        stats.AddGears(4);
-        RobotStats player = NewPlayer(100f);
-
-        BatteryPurchaseResult result = BatteryMachine.Purchase(new BatteryOffer(10f, 5), stats, player, true);
-
-        Assert.AreEqual(BatteryPurchaseResult.NotEnoughGears, result);
-        Assert.AreEqual(4, stats.Gears);
-        Assert.AreEqual(100f, player.MaxEnergy);
-        Assert.AreEqual(0f, stats.LevelMaxEnergyBonus);
-    }
-
-    [Test]
-    public void Purchase_SpendsGearsAndRaisesMaxEnergy() {
-        PlayerRunStats stats = NewRunStats();
-        stats.AddGears(12);
-        RobotStats player = NewPlayer(100f);
-        player.CurrentEnergy = 60f;
-
-        BatteryPurchaseResult result = BatteryMachine.Purchase(new BatteryOffer(20f, 10), stats, player, true);
-
-        Assert.AreEqual(BatteryPurchaseResult.Purchased, result);
-        Assert.AreEqual(2, stats.Gears);
-        Assert.AreEqual(120f, player.MaxEnergy);
-        Assert.AreEqual(80f, player.CurrentEnergy);
-        Assert.AreEqual(20f, stats.LevelMaxEnergyBonus);
-    }
-
-    [Test]
-    public void Machine_TryPurchase_UsesOfferByIndexAndRejectsBadIndex() {
-        var go = new GameObject("BatteryMachine");
-        created.Add(go);
-        BatteryMachine machine = go.AddComponent<BatteryMachine>();
-        PlayerRunStats stats = NewRunStats();
-        RobotStats player = NewPlayer(100f);
-        machine.SetOverrides(stats, player);
-        stats.AddGears(BatteryMachine.DefaultOffers[3].Price);
-
-        Assert.AreEqual(BatteryPurchaseResult.InvalidOffer, machine.TryPurchase(4));
-        Assert.AreEqual(BatteryPurchaseResult.Purchased, machine.TryPurchase(3));
-        Assert.AreEqual(140f, player.MaxEnergy);
-        Assert.AreEqual(BatteryPurchaseResult.NotEnoughGears, machine.TryPurchase(0));
-    }
-
-    [Test]
-    public void Machine_DefaultOffers_AreTenToFortyWithRisingPrices() {
-        float[] energies = { 10f, 20f, 30f, 40f };
-        Assert.AreEqual(energies.Length, BatteryMachine.DefaultOffers.Length);
-        for (int i = 0; i < energies.Length; i++) {
-            Assert.AreEqual(energies[i], BatteryMachine.DefaultOffers[i].Energy);
-            if (i > 0)
-                Assert.Greater(BatteryMachine.DefaultOffers[i].Price, BatteryMachine.DefaultOffers[i - 1].Price);
-        }
-    }
-
-    [Test]
-    public void LevelBonus_SurvivesCaptureApplyInLevel_AndResetsOnNextLevel() {
-        PlayerRunStats stats = NewRunStats();
-        stats.MaxEnergyBonus = 0f;
-        RobotStats player = NewPlayer(100f);
-        stats.AddGears(5);
-        Assert.AreEqual(BatteryPurchaseResult.Purchased, BatteryMachine.Purchase(new BatteryOffer(10f, 5), stats, player, true));
-        Assert.AreEqual(110f, player.MaxEnergy);
-
-        // Same level (e.g. laboratory cube machine): capture then apply keeps the bought energy.
-        stats.Capture(player);
-        Assert.AreEqual(100f, stats.MaxEnergy, "The run's base max energy never includes the level bonus.");
-        RobotStats sameLevel = NewPlayer(100f);
-        stats.Apply(sameLevel, null, null);
-        Assert.AreEqual(110f, sameLevel.MaxEnergy);
-
-        // Level exit: capture; next level: BeginLevel then Apply drops it.
-        stats.Capture(sameLevel);
-        stats.BeginLevel();
-        RobotStats nextLevel = NewPlayer(100f);
-        stats.Apply(nextLevel, null, null);
-        Assert.AreEqual(100f, nextLevel.MaxEnergy);
-        Assert.LessOrEqual(nextLevel.CurrentEnergy, 100f);
-        Assert.AreEqual(0f, stats.LevelMaxEnergyBonus);
-    }
-
-    [Test]
-    public void LevelBonus_DoesNotTouchCubeMaxEnergyBonus() {
-        PlayerRunStats stats = NewRunStats();
-        RobotStats player = NewPlayer(100f);
-        stats.Capture(player);
-        stats.MaxEnergyBonus = 15f;
-        RobotStats withCube = NewPlayer(100f);
-        stats.Apply(withCube, null, null);
-        Assert.AreEqual(115f, withCube.MaxEnergy);
-
-        stats.AddGears(10);
-        BatteryMachine.Purchase(new BatteryOffer(20f, 10), stats, withCube, true);
-        Assert.AreEqual(135f, withCube.MaxEnergy);
-
-        stats.Capture(withCube);
-        stats.BeginLevel();
-        RobotStats next = NewPlayer(100f);
-        stats.Apply(next, null, null);
-        Assert.AreEqual(115f, next.MaxEnergy, "The cube bonus lasts the whole run, the battery only one level.");
-    }
-
-    [Test]
-    public void MachineButton_BuysItsOffer() {
-        var go = new GameObject("BatteryMachine");
-        created.Add(go);
-        BatteryMachine machine = go.AddComponent<BatteryMachine>();
-        PlayerRunStats stats = NewRunStats();
-        RobotStats player = NewPlayer(100f);
-        machine.SetOverrides(stats, player);
-        stats.AddGears(100);
-
-        var buttonObject = new GameObject("BuyButton_1");
-        created.Add(buttonObject);
-        buttonObject.transform.SetParent(go.transform);
-        ToggleButton toggle = buttonObject.AddComponent<ToggleButton>();
-        BatteryMachineButton button = buttonObject.AddComponent<BatteryMachineButton>();
-        button.Configure(machine, 1, null);
-
-        Assert.AreEqual(BatteryPurchaseResult.Purchased, button.TryPress());
-        Assert.AreEqual(120f, player.MaxEnergy);
-        Assert.AreEqual(100 - BatteryMachine.DefaultOffers[1].Price, stats.Gears);
-        Assert.IsNotNull(toggle);
-    }
-
-    [Test]
-    public void BatteryMachinePrefab_HasFourWiredButtons() {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EconomyPrefabBaker.BatteryMachinePrefabPath);
-        Assert.IsNotNull(prefab, "Run Cowboya/Economy/Bake Economy Assets.");
-
-        BatteryMachine machine = prefab.GetComponent<BatteryMachine>();
-        Assert.IsNotNull(machine);
-        Assert.AreEqual(4, machine.OfferCount);
-
-        BatteryMachineButton[] buttons = prefab.GetComponentsInChildren<BatteryMachineButton>(true);
-        Assert.AreEqual(4, buttons.Length);
-        var indices = new HashSet<int>();
-        foreach (BatteryMachineButton button in buttons) {
-            Assert.AreSame(machine, button.Machine);
-            Assert.IsNotNull(button.GetComponent<ToggleButton>());
-            Collider2D trigger = button.GetComponent<Collider2D>();
-            Assert.IsNotNull(trigger);
-            Assert.IsTrue(trigger.isTrigger);
-            indices.Add(button.OfferIndex);
-        }
-
-        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, indices);
-    }
-
-    [Test]
-    public void BatteryMachinePrefab_PlaceholderArtIsMeshOnly() {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EconomyPrefabBaker.BatteryMachinePrefabPath);
-        Assert.IsNotNull(prefab);
-
-        Assert.IsEmpty(prefab.GetComponentsInChildren<SpriteRenderer>(true), "Placeholder art must be meshes, not images.");
-        Transform body = prefab.transform.Find("Body_Placeholder");
-        Assert.IsNotNull(body);
-        Assert.IsNotNull(body.GetComponent<MeshFilter>().sharedMesh);
-        Assert.IsNotNull(body.GetComponent<MeshRenderer>().sharedMaterial);
-        foreach (MeshRenderer renderer in prefab.GetComponentsInChildren<MeshRenderer>(true)) {
-            if (renderer.GetComponent<TMPro.TextMeshPro>() != null)
-                continue;
-            Assert.IsNull(renderer.sharedMaterial.mainTexture, $"'{renderer.name}' must be an untextured placeholder.");
-        }
-    }
-
     // ---------- Helpers ----------
 
     private static System.Func<float> Sequence(params float[] values) {
@@ -358,15 +188,6 @@ public class GearEconomyTests {
         stats.Reset();
         created.Add(stats);
         return stats;
-    }
-
-    private static RobotStats NewPlayer(float maxEnergy) {
-        return new RobotStats {
-            MaxHealth = 100f,
-            CurrentHealth = 100f,
-            MaxEnergy = maxEnergy,
-            CurrentEnergy = maxEnergy,
-        };
     }
 
     private GearPickup NewGear(out Transform player) {

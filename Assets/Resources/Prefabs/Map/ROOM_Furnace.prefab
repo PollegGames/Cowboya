@@ -669,6 +669,7 @@ Transform:
   - {fileID: 1228568882729639042}
   - {fileID: 619816858687400967}
   - {fileID: 981146430217844132}
+  - {fileID: 6085066863134642360}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: -90, y: -90, z: 90}
 --- !u!114 &5226794923736213634
@@ -4656,6 +4657,76 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8505240776491623069, guid: 8d69c0d41e2240e7a775350e07422203, type: 3}
   m_PrefabInstance: {fileID: 5607288487024486856}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &7385904740703640145
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7047981207480481909}
+    m_Modifications:
+    - target: {fileID: 1694745500417292557, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16407
+      objectReference: {fileID: 0}
+    - target: {fileID: 2480910167314285057, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: roomManager
+      value: 
+      objectReference: {fileID: 187235412449160675}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 3.0849693
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.19999999
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.8499999
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3833466365205210146, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+      propertyPath: m_Name
+      value: BatteryMachine
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+--- !u!4 &6085066863134642360 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3671138658635188969, guid: 1af8aca43958ff94b8119840602bf081, type: 3}
+  m_PrefabInstance: {fileID: 7385904740703640145}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7423180749387447839
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4736,7 +4807,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5226794923736213634, guid: 16f6d6ba9de13634ab22d3ac320adff0, type: 3}
       propertyPath: m_VersionIndex
-      value: 16674
+      value: 16677
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: 16f6d6ba9de13634ab22d3ac320adff0, type: 3}
       propertyPath: m_LocalPosition.x
@@ -4780,7 +4851,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9113808838761612143, guid: 16f6d6ba9de13634ab22d3ac320adff0, type: 3}
       propertyPath: m_VersionIndex
-      value: 16665
+      value: 16668
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -2,28 +2,32 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// One button of the <see cref="BatteryMachine"/>. Hit it like any machine button (the player's
-/// <see cref="ToggleBox"/> triggers the <see cref="ToggleButton"/>) to buy the offer at <see cref="OfferIndex"/>.
-/// The button flashes green when the purchase works and red when it is refused.
+/// One of the four drawn buttons of the <see cref="BatteryMachine"/>: an invisible zone over the drawing.
+/// Hit it with the hand like the machine levers (the hand's <see cref="ToggleBox"/> triggers the
+/// <see cref="ToggleButton"/>) or grab it (a grab = one press, like <see cref="EmergencyStopButton"/>) to buy
+/// the offer at <see cref="OfferIndex"/>. A quad over the drawn button flashes green when the battery drops
+/// and red when the purchase is refused (no image: a plain tinted mesh, hidden the rest of the time).
 /// </summary>
 [RequireComponent(typeof(ToggleButton))]
-public class BatteryMachineButton : MonoBehaviour {
+public class BatteryMachineButton : MonoBehaviour, IGrabbable {
     [SerializeField] private BatteryMachine machine;
     [SerializeField, Min(0)] private int offerIndex;
-    [SerializeField, Tooltip("Mesh (or sprite) tinted for feedback; optional. Keep it when swapping the placeholder art.")]
+    [SerializeField, Tooltip("Quad over the drawn button, enabled only while flashing; optional.")]
     private Renderer feedbackRenderer;
-    [SerializeField] private Color purchasedColor = new Color(0.3f, 1f, 0.35f, 1f);
-    [SerializeField] private Color refusedColor = new Color(1f, 0.3f, 0.25f, 1f);
+    [SerializeField] private Color purchasedColor = new Color(0.3f, 1f, 0.35f, 0.45f);
+    [SerializeField] private Color refusedColor = new Color(1f, 0.25f, 0.2f, 0.45f);
     [SerializeField, Min(0f)] private float feedbackDuration = 0.35f;
 
     private ToggleButton toggleButton;
     private MaterialPropertyBlock tintBlock;
     private Coroutine feedbackRoutine;
+    private bool isHeld;
 
     public int OfferIndex => offerIndex;
     public BatteryMachine Machine => machine;
+    public Renderer FeedbackRenderer => feedbackRenderer;
 
-    /// <summary>Wires the button. Used by tests and the prefab baker.</summary>
+    /// <summary>Wires the button. Used by tests and the machine layout.</summary>
     public void Configure(BatteryMachine targetMachine, int index, Renderer feedback) {
         machine = targetMachine;
         offerIndex = Mathf.Max(0, index);
@@ -46,8 +50,9 @@ public class BatteryMachineButton : MonoBehaviour {
     private void OnDisable() {
         if (toggleButton != null && toggleButton.OnToggle != null)
             toggleButton.OnToggle.RemoveListener(Press);
-        ClearTint();
+        HideFeedback();
         feedbackRoutine = null;
+        isHeld = false;
     }
 
     /// <summary>Tries to buy this button's offer (ToggleButton callback).</summary>
@@ -67,6 +72,33 @@ public class BatteryMachineButton : MonoBehaviour {
         return result;
     }
 
+    // ---- IGrabbable: a grab is one press ----
+
+    public bool CanBeGrabbed(Inventory inventory) {
+        _ = inventory;
+        return isActiveAndEnabled && machine != null;
+    }
+
+    public void OnGrab(Transform grabParent) {
+        _ = grabParent;
+        if (isHeld)
+            return;
+
+        isHeld = true;
+        Press();
+    }
+
+    public void OnAttract(Vector2 attractPoint) {
+        _ = attractPoint;
+    }
+
+    public void OnRelease(Vector2 throwForce) {
+        _ = throwForce;
+        isHeld = false;
+    }
+
+    // ---- Feedback ----
+
     private void ShowFeedback(bool purchased) {
         if (feedbackRenderer == null || !Application.isPlaying || !isActiveAndEnabled)
             return;
@@ -77,23 +109,15 @@ public class BatteryMachineButton : MonoBehaviour {
     }
 
     private IEnumerator Flash(Color color) {
-        ApplyTint(color);
+        PlaceholderMeshShape.ApplyTint(feedbackRenderer, color, ref tintBlock);
+        feedbackRenderer.enabled = true;
         yield return new WaitForSeconds(feedbackDuration);
-        ClearTint();
+        HideFeedback();
         feedbackRoutine = null;
     }
 
-    private void ApplyTint(Color color) {
-        tintBlock ??= new MaterialPropertyBlock();
-        feedbackRenderer.GetPropertyBlock(tintBlock);
-        // _BaseColor: URP materials; _Color: sprites and built-in materials.
-        tintBlock.SetColor("_BaseColor", color);
-        tintBlock.SetColor("_Color", color);
-        feedbackRenderer.SetPropertyBlock(tintBlock);
-    }
-
-    private void ClearTint() {
+    private void HideFeedback() {
         if (feedbackRenderer != null)
-            feedbackRenderer.SetPropertyBlock(null);
+            feedbackRenderer.enabled = false;
     }
 }
