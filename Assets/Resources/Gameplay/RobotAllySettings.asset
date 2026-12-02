@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aed64814ceb44fed8a4c43a11f21e203, type: 3}
+  m_Name: RobotAllySettings
+  m_EditorClassIdentifier: 
+  workerAlliesEnabled: 1
+  guardAlliesEnabled: 1
+  maxActiveAllies: 4
+  followDistance: 2.5
+  leashDistance: 12
+  scanInterval: 0.25
+  repathInterval: 0.5
+  repathMoveThreshold: 1
+  gearSearchRadius: 7
+  gearReachDistance: 0.9
+  defendRadius: 6
+  attackRange: 1.8
+  hostileRoles:
+  - 1
+  - 3
+  turnOffMachines: 1
+  machineSearchRadius: 6
+  machineReachDistance: 2
+  machineTypesToTurnOff:
+  - 0
+  - 3
+  - 2
+  - 1
+  tintSprites: 1
+  allyTint: {r: 0.75, g: 1, b: 0.75, a: 1}
+  showMarker: 1
+  markerMaterial: {fileID: 0}
+  markerColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  markerHeight: 1.6
+  markerSize: 0.35
