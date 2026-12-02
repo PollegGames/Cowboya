@@ -7622,17 +7622,19 @@ MonoBehaviour:
   extendedOffset: {x: 1.3, y: 0.3}
   openAngle: 35
   holdAngle: 8
-  pincerScale: 0.6
-  sortingOrderOffset: -1
+  pincerScale: 0.7
+  sortingOrderOffset: 1
   fallbackSortingOrder: 20
   forearmRenderers:
   - {fileID: 2248364049748299357}
-  glowColor: {r: 1, g: 0.85, b: 0.55, a: 1}
-  glowIntensity: 1.8
-  flashBoost: 1
-  flashDuration: 0.08
-  glowFadeIn: 0.04
-  glowFadeOut: 0.15
+  glowMaterial: {fileID: 2100000, guid: 2cd93928350a47c2899c2bbfab6c47f7, type: 2}
+  glowColor: {r: 1, g: 0.92, b: 0.7, a: 1}
+  glowStrength: 0.6
+  flashBoost: 0.35
+  flashDuration: 0.1
+  minimumGlowTime: 0.18
+  glowFadeIn: 0.03
+  glowFadeOut: 0.2
 --- !u!114 &3000000000000000002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7660,14 +7662,16 @@ MonoBehaviour:
   extendedOffset: {x: 1.3, y: 0.3}
   openAngle: 35
   holdAngle: 8
-  pincerScale: 0.6
-  sortingOrderOffset: -1
+  pincerScale: 0.7
+  sortingOrderOffset: 1
   fallbackSortingOrder: 20
   forearmRenderers:
   - {fileID: 4505250746752143809}
-  glowColor: {r: 1, g: 0.85, b: 0.55, a: 1}
-  glowIntensity: 1.8
-  flashBoost: 1
-  flashDuration: 0.08
-  glowFadeIn: 0.04
-  glowFadeOut: 0.15
+  glowMaterial: {fileID: 2100000, guid: 2cd93928350a47c2899c2bbfab6c47f7, type: 2}
+  glowColor: {r: 1, g: 0.92, b: 0.7, a: 1}
+  glowStrength: 0.6
+  flashBoost: 0.35
+  flashDuration: 0.1
+  minimumGlowTime: 0.18
+  glowFadeIn: 0.03
+  glowFadeOut: 0.2
