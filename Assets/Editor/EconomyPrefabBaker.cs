@@ -20,7 +20,8 @@ public static class EconomyPrefabBaker {
     public const string BodyMaterialPath = PlaceholderMaterialFolder + "/BatteryMachineBody_Placeholder.mat";
     public const string ButtonMaterialPath = PlaceholderMaterialFolder + "/BatteryMachineButton_Placeholder.mat";
 
-    private const string GearTexturePath = "Assets/Materials and Shaders/Materials/Icons/Gears.png";
+    // The user's gear drawing, on a room canvas; its importer slices the gear into one sprite.
+    private const string GearTexturePath = "Assets/Resources/Furnitures/GearValueCollectible.png";
 
     private const float GearWorldSize = 0.45f;
     private const float GearColliderRadius = 0.18f;
