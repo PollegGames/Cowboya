@@ -12,6 +12,7 @@ public class RenderDepthConventionTests {
     private const string CubeCollectorPath = "Assets/Resources/Prefabs/Map/Basic/Machines/CubeCollecteur.prefab";
     private const string LaboratoryStatsRoomPath = "Assets/Resources/Prefabs/Map/ROOM_Laboratory_3.prefab";
     private const string DeadsRoomPath = "Assets/Resources/Prefabs/Map/ROOM_Deads.prefab";
+    private const string GameCameraPath = "Assets/Resources/Prefabs/Setup/Default Main Camera.prefab";
 
     private readonly List<GameObject> createdObjects = new List<GameObject>();
 
@@ -84,6 +85,43 @@ public class RenderDepthConventionTests {
         finally {
             PrefabUtility.UnloadPrefabContents(collector);
         }
+    }
+
+    [Test]
+    public void CubeCollector_InEveryRoom_IsOnALayerTheGameCameraRenders() {
+        GameObject cameraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GameCameraPath);
+        Assert.IsNotNull(cameraPrefab, $"{GameCameraPath} not found.");
+        Camera gameCamera = cameraPrefab.GetComponentInChildren<Camera>(true);
+        Assert.IsNotNull(gameCamera, "The game camera prefab has no Camera.");
+        int cullingMask = gameCamera.cullingMask;
+
+        var failures = new List<string>();
+        int collectorsFound = 0;
+        foreach (string path in RoomDepthAudit.FindRoomPrefabPaths()) {
+            GameObject room = PrefabUtility.LoadPrefabContents(path);
+            try {
+                foreach (Transform candidate in room.GetComponentsInChildren<Transform>(true)) {
+                    if (candidate.name != "CubeCollecteur") {
+                        continue;
+                    }
+
+                    collectorsFound++;
+                    foreach (Renderer renderer in candidate.GetComponentsInChildren<Renderer>(true)) {
+                        int layer = renderer.gameObject.layer;
+                        if ((cullingMask & (1 << layer)) == 0) {
+                            failures.Add($"{room.name}/{renderer.name} on layer {layer} ({LayerMask.LayerToName(layer)})");
+                        }
+                    }
+                }
+            }
+            finally {
+                PrefabUtility.UnloadPrefabContents(room);
+            }
+        }
+
+        Assert.Greater(collectorsFound, 0, "No CubeCollecteur found in the room prefabs.");
+        Assert.IsEmpty(failures,
+            "Cube collector art on a layer culled by the game camera is invisible in game:\n" + string.Join("\n", failures));
     }
 
     [Test]

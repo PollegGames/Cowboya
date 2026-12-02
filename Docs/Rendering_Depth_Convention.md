@@ -32,6 +32,10 @@ Règles :
 3. Tout ce qui apparaît à l'exécution (robot, cube) prend la **profondeur acteurs** :
    `SceneDepth.InFrontOf(zDuPointDeSpawn, SceneDepth.ActorOffsetFromWall)`, jamais le Z d'un point collé au mur.
 4. L'*order in layer* ne sert qu'à départager des sprites entre eux (ex. chiffres des écrans à 5).
+5. Tout art visible doit être sur un **layer rendu par la caméra du jeu** (`Default Main Camera`). Les layers
+   `MapPreview` (9), `Ground` (10) et `RewardTrigger` (14) ne sont pas dans son *culling mask* : un mesh posé dessus
+   est invisible en jeu. C'était la cause du bac du collecteur de cubes invisible dans `ROOM_End` (salle du boss) :
+   le prefab était sur `RewardTrigger`, seules `ROOM_Start` et `ROOM_CubeCollector` le surchargeaient en `Default`.
 
 ## Outils
 
