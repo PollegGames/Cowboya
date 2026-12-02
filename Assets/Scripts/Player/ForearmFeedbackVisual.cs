@@ -46,17 +46,23 @@ public class ForearmFeedbackVisual : MonoBehaviour {
     private float extendDuration = 0.12f;
     [SerializeField, Min(0.01f), Tooltip("Seconds to slide back in when the grab is released.")]
     private float retractDuration = 0.1f;
-    [SerializeField, Tooltip("Local position (bone space) of the upper pincer when retracted. The lower one is mirrored on Y.")]
+    [SerializeField, Tooltip("Place the pincers from the bone's BoxCollider2D (the forearm outline): retracted inside it, fully out just past its long sides, near its tip. Off = use the two offsets below as they are.")]
+    private bool placeFromBoneCollider = true;
+    [SerializeField, Min(0f), Tooltip("With Place From Bone Collider: how far past the forearm side the pincer base sits when fully out.")]
+    private float sideOutset = 0.08f;
+    [SerializeField, Min(0f), Tooltip("With Place From Bone Collider: distance from the forearm tip back to the pincer base, along the forearm.")]
+    private float tipInset = 0.45f;
+    [SerializeField, Tooltip("Local position (bone space) of the upper pincer when retracted. The lower one is mirrored on Y. Computed from the bone collider when Place From Bone Collider is on.")]
     private Vector2 retractedOffset = new Vector2(1.15f, 0.1f);
-    [SerializeField, Tooltip("Local position (bone space) of the upper pincer when fully out. The lower one is mirrored on Y.")]
+    [SerializeField, Tooltip("Local position (bone space) of the upper pincer when fully out. The lower one is mirrored on Y. Computed from the bone collider when Place From Bone Collider is on.")]
     private Vector2 extendedOffset = new Vector2(1.3f, 0.3f);
     [SerializeField, Tooltip("Opening angle (degrees) of each pincer while grabbing with nothing held.")]
     private float openAngle = 35f;
     [SerializeField, Tooltip("Angle (degrees) of each pincer once something is held (closed on it).")]
     private float holdAngle = 8f;
-    [SerializeField, Min(0.01f)] private float pincerScale = 0.6f;
-    [SerializeField, Tooltip("Sorting order relative to the forearm sprite. Negative draws the pincers behind the forearm, so they seem to come out of it.")]
-    private int sortingOrderOffset = -1;
+    [SerializeField, Min(0.01f)] private float pincerScale = 0.7f;
+    [SerializeField, Tooltip("Sorting order relative to the forearm sprite. Positive draws the pincers over the forearm edge so they always show; negative hides whatever part overlaps the forearm.")]
+    private int sortingOrderOffset = 1;
     [SerializeField, Tooltip("Sorting order used when no forearm renderer is assigned.")]
     private int fallbackSortingOrder = 20;
 
@@ -85,6 +91,7 @@ public class ForearmFeedbackVisual : MonoBehaviour {
     private float glowAmount;
     private float flashTimer;
     private float holdTimer;
+    private bool offsetsResolved;
     private bool wasAttacking;
     private Material glowInstance;
     private Material[] originalMaterials;
@@ -146,10 +153,36 @@ public class ForearmFeedbackVisual : MonoBehaviour {
     /// grab/attack state.
     /// </summary>
     public void Tick(float deltaTime) {
+        ResolvePincerOffsets();
         EnsurePincers();
         deltaTime = Mathf.Max(0f, deltaTime);
         UpdatePincers(deltaTime);
         UpdateGlow(deltaTime);
+    }
+
+    /// <summary>Local position (bone space) of the upper pincer when fully out.</summary>
+    public Vector2 ExtendedOffset => extendedOffset;
+
+    private void ResolvePincerOffsets() {
+        if (offsetsResolved) {
+            return;
+        }
+
+        offsetsResolved = true;
+        if (!placeFromBoneCollider) {
+            return;
+        }
+
+        BoxCollider2D outline = GetComponent<BoxCollider2D>();
+        if (outline == null) {
+            return;
+        }
+
+        float halfHeight = Mathf.Abs(outline.size.y) * 0.5f + Mathf.Abs(outline.offset.y);
+        float tipX = outline.offset.x + Mathf.Abs(outline.size.x) * 0.5f;
+        float baseX = tipX - tipInset;
+        retractedOffset = new Vector2(baseX, halfHeight * 0.4f);
+        extendedOffset = new Vector2(baseX, halfHeight + sideOutset);
     }
 
     private bool IsGrabActive() {

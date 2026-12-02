@@ -101,11 +101,41 @@ public class ForearmFeedbackVisualTests {
     }
 
     [Test]
-    public void Pincers_DrawJustBehindTheForearm() {
+    public void Pincers_DrawJustOverTheForearm() {
         visual.Tick(0f);
 
-        Assert.AreEqual(forearm.sortingOrder - 1, visual.UpperPincer.sortingOrder);
+        Assert.AreEqual(forearm.sortingOrder + 1, visual.UpperPincer.sortingOrder, "never hidden by the forearm sprite");
+        Assert.AreEqual(forearm.sortingOrder + 1, visual.LowerPincer.sortingOrder);
         Assert.AreEqual(visual.transform, visual.UpperPincer.transform.parent);
+    }
+
+    [Test]
+    public void Pincers_StickOutPastTheForearmSidesWhenOut() {
+        var outline = visual.gameObject.AddComponent<BoxCollider2D>();
+        outline.size = new Vector2(1.6f, 0.9f);
+        outline.offset = new Vector2(0.75f, 0f);
+
+        grab.Activate();
+        visual.Tick(0.5f);
+
+        float halfWidth = outline.size.y * 0.5f;
+        float tipX = outline.offset.x + outline.size.x * 0.5f;
+        Transform upper = visual.UpperPincer.transform;
+        Transform lower = visual.LowerPincer.transform;
+        Assert.Greater(upper.localPosition.y, halfWidth, "upper pincer base is past the upper side");
+        Assert.Less(lower.localPosition.y, -halfWidth, "lower pincer base is past the lower side");
+        Assert.Less(upper.localPosition.x, tipX, "pincers come out of the sides, not past the tip");
+        Assert.Greater(upper.localPosition.x, outline.offset.x, "near the hand end of the forearm");
+
+        // Whole upper pincer (mesh bounds, scaled and rotated) mostly outside the forearm outline.
+        Bounds meshBounds = visual.UpperPincer.GetComponent<MeshFilter>().sharedMesh.bounds;
+        Vector3 worldTop = upper.TransformPoint(new Vector3(meshBounds.center.x, meshBounds.max.y, 0f));
+        Vector3 localTop = visual.transform.InverseTransformPoint(worldTop);
+        Assert.Greater(localTop.y, halfWidth + 0.05f, "visible part sticks out of the forearm");
+
+        float length = meshBounds.size.x * Mathf.Abs(upper.localScale.x);
+        Assert.Less(length, 0.6f, "pincers stay small");
+        Assert.Greater(length, 0.25f, "pincers are big enough to see");
     }
 
     [Test]
