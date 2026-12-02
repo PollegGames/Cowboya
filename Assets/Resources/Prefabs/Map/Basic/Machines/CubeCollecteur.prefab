@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 41544107772198061}
   - component: {fileID: 429215285151596846}
   - component: {fileID: 5514208816963108588}
-  m_Layer: 14
+  m_Layer: 0
   m_Name: TriggerSlot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -170,7 +170,7 @@ GameObject:
   - component: {fileID: 7200897456640363171}
   - component: {fileID: 6416570240696173683}
   - component: {fileID: 3047936127417658708}
-  m_Layer: 14
+  m_Layer: 0
   m_Name: CubeCollecteur
   m_TagString: Untagged
   m_Icon: {fileID: 0}
