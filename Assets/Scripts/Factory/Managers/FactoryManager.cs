@@ -246,6 +246,10 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
         if (controller.GetComponent<PlayerBrain>() != null)
             return;
 
+        // An ally destroyed by enemies is not a robot the player killed.
+        if (RobotAllegiance.IsAlly(controller))
+            return;
+
         var killedHeart = controller.GetComponent<RobotHeartNew>();
         RegisterRobotKilled(killedHeart != null && killedHeart.Role == RobotRole.Boss);
     }

@@ -1,0 +1,590 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Drives a saved Worker or Security Guard as an ally of the player.
+/// While active it pauses the enemy Heart/Brain (no more work cycle, no more attacks on the player) and steers the
+/// existing body itself: the Worker fetches gears near the player, the Guard hits hostile robots near the player
+/// or switches machines off, and both follow the player otherwise. Added by <see cref="SavedRobotAllyRecruiter"/>.
+/// </summary>
+[DisallowMultipleComponent]
+public class RobotAllyController : MonoBehaviour, IPooledObject {
+    private const float PlayerSearchInterval = 0.5f;
+    private const float MarkerDepthOffset = 0.01f;
+
+    [SerializeField, Tooltip("Empty: the Resources asset, else built-in defaults.")]
+    private RobotAllySettings settings;
+
+    private RobotStateController stateController;
+    private RobotHeartNew heart;
+    private RobotBrainNew brain;
+    private RobotBodyController body;
+    private RobotMemoryNew memory;
+    private RobotAttackController attackController;
+
+    private readonly List<Behaviour> pausedBehaviours = new List<Behaviour>();
+    private readonly List<FollowPlayerTriggerHandler> armAimHandlers = new List<FollowPlayerTriggerHandler>();
+    private readonly Dictionary<SpriteRenderer, Color> tintedSprites = new Dictionary<SpriteRenderer, Color>();
+    private readonly List<Vector2> primaryPositions = new List<Vector2>();
+    private readonly List<Vector2> secondaryPositions = new List<Vector2>();
+    private readonly List<GearPickup> gearCandidates = new List<GearPickup>();
+    private readonly List<RobotStateController> hostileCandidates = new List<RobotStateController>();
+    private readonly List<BaseMachine> machineCandidates = new List<BaseMachine>();
+
+    private bool isAlly;
+    private bool isDown;
+    private Transform playerOverride;
+    private Transform cachedPlayer;
+    private float nextPlayerSearchTime;
+    private AllyIntent currentIntent;
+    private Component currentTarget;
+    private float nextScanTime;
+    private float nextRepathTime;
+    private Vector2 lastPathDestination;
+    private bool hasPathDestination;
+    private Transform attackTarget;
+    private GameObject marker;
+    private Mesh markerMesh;
+    private Material runtimeMarkerMaterial;
+
+    /// <summary>Whether this robot currently fights and works for the player.</summary>
+    public bool IsAlly => isAlly;
+    /// <summary>Role of the underlying robot (Worker or SecurityGuard).</summary>
+    public RobotRole Role => heart != null ? heart.Role : RobotRole.Worker;
+    /// <summary>Last decision taken.</summary>
+    public AllyIntent CurrentIntent => currentIntent;
+    /// <summary>Gear, hostile robot or machine targeted by the last decision, or null.</summary>
+    public Component CurrentTarget => currentTarget;
+    /// <summary>Settings in use.</summary>
+    public RobotAllySettings Settings => RobotAllySettings.Resolve(settings);
+
+    /// <summary>Uses this transform as the player instead of searching the scene. Used by tests.</summary>
+    public void SetPlayerOverride(Transform player) {
+        playerOverride = player;
+    }
+
+    /// <summary>
+    /// Turns the robot into an ally: pauses its enemy behaviour and applies the visual cue.
+    /// </summary>
+    /// <returns>True when the robot is an ally afterwards.</returns>
+    public bool BecomeAlly(RobotAllySettings allySettings = null) {
+        if (isAlly)
+            return true;
+
+        ResolveReferences();
+        settings = RobotAllySettings.Resolve(allySettings != null ? allySettings : settings);
+        if (stateController == null || heart == null)
+            return false;
+        if (stateController.CurrentState != RobotState.Alive || RobotAllegiance.IsPlayer(stateController))
+            return false;
+        if (!settings.CanRecruit(heart.Role))
+            return false;
+
+        isAlly = true;
+        isDown = false;
+        RobotAllyRegistry.Register(this);
+        PauseEnemyBehaviour();
+        ApplyVisualCue();
+        currentIntent = AllyIntent.Idle(SelfPosition);
+        currentTarget = null;
+        nextScanTime = 0f;
+        Debug.Log($"[{nameof(RobotAllyController)}] '{name}' ({heart.Role}) is now an ally of the player.", this);
+        return true;
+    }
+
+    /// <summary>
+    /// Gives the robot back to its enemy behaviour and removes the visual cue.
+    /// </summary>
+    public void ReleaseAlly() {
+        if (!isAlly)
+            return;
+
+        StopActing();
+        RemoveVisualCue();
+        ResumeEnemyBehaviour();
+        isAlly = false;
+        isDown = false;
+        currentTarget = null;
+        RobotAllyRegistry.Unregister(this);
+    }
+
+    /// <summary>
+    /// Looks around and picks what to do now. Called every <see cref="RobotAllySettings.ScanInterval"/>.
+    /// </summary>
+    public AllyIntent Think() {
+        RobotAllySettings activeSettings = Settings;
+        Transform player = ResolvePlayer();
+        Vector2 self = SelfPosition;
+        AllyIntent previous = currentIntent;
+
+        if (!isAlly || isDown || player == null) {
+            currentIntent = AllyIntent.Idle(self);
+            currentTarget = null;
+        } else if (Role == RobotRole.SecurityGuard) {
+            Vector2 playerPosition = player.position;
+            CollectHostiles();
+            CollectMachines();
+            currentIntent = RobotAllyDecision.ChooseGuardIntent(self, playerPosition, primaryPositions, secondaryPositions, activeSettings);
+            currentTarget = ResolveTarget(currentIntent);
+        } else {
+            Vector2 playerPosition = player.position;
+            CollectGears();
+            currentIntent = RobotAllyDecision.ChooseWorkerIntent(self, playerPosition, primaryPositions, activeSettings);
+            currentTarget = ResolveTarget(currentIntent);
+        }
+
+        if (previous.Kind == AllyIntentKind.AttackHostile && currentIntent.Kind != AllyIntentKind.AttackHostile)
+            StopAttack();
+
+        return currentIntent;
+    }
+
+    private void Update() {
+        if (!isAlly || isDown)
+            return;
+
+        if (stateController == null || stateController.CurrentState == RobotState.Dead) {
+            HandleAllyDown();
+            return;
+        }
+
+        float now = Time.time;
+        if (now >= nextScanTime) {
+            nextScanTime = now + Settings.ScanInterval;
+            Think();
+        }
+
+        Act(now);
+    }
+
+    private void LateUpdate() {
+        UpdateMarkerPosition();
+    }
+
+    private void OnDestroy() {
+        if (isAlly)
+            RobotAllyRegistry.Unregister(this);
+
+        DestroyMarker();
+    }
+
+    /// <inheritdoc />
+    public void OnReleaseToPool() {
+        ReleaseAlly();
+        if (Application.isPlaying)
+            Destroy(this);
+    }
+
+    /// <inheritdoc />
+    public void OnAcquireFromPool() {
+    }
+
+    private void Act(float now) {
+        switch (currentIntent.Kind) {
+            case AllyIntentKind.Follow:
+                Transform player = ResolvePlayer();
+                if (player != null)
+                    MoveTo(player.position, now);
+                break;
+
+            case AllyIntentKind.CollectGear:
+                ActCollectGear(now);
+                break;
+
+            case AllyIntentKind.TurnOffMachine:
+                ActTurnOffMachine(now);
+                break;
+
+            case AllyIntentKind.AttackHostile:
+                ActAttackHostile(now);
+                break;
+
+            default:
+                StopMoving();
+                StopAttack();
+                break;
+        }
+    }
+
+    private void ActCollectGear(float now) {
+        GearPickup gear = currentTarget as GearPickup;
+        if (gear == null || gear.IsCollected || gear.IsAttracted) {
+            RequestRescan();
+            return;
+        }
+
+        Vector2 gearPosition = gear.transform.position;
+        if (Vector2.Distance(SelfPosition, gearPosition) <= Settings.GearReachDistance) {
+            StopMoving();
+            gear.Collect();
+            RequestRescan();
+            return;
+        }
+
+        MoveTo(gearPosition, now);
+    }
+
+    private void ActTurnOffMachine(float now) {
+        BaseMachine machine = currentTarget as BaseMachine;
+        if (machine == null || !machine.IsOn) {
+            RequestRescan();
+            return;
+        }
+
+        Vector2 machinePosition = machine.transform.position;
+        if (Vector2.Distance(SelfPosition, machinePosition) <= Settings.MachineReachDistance) {
+            StopMoving();
+            machine.PowerOffOnly();
+            RequestRescan();
+            return;
+        }
+
+        MoveTo(machinePosition, now);
+    }
+
+    private void ActAttackHostile(float now) {
+        RobotStateController hostile = currentTarget as RobotStateController;
+        if (hostile == null || !RobotAllegiance.IsHostileTarget(hostile, Settings)) {
+            StopAttack();
+            RequestRescan();
+            return;
+        }
+
+        Transform hostileBody = ResolveBodyTransform(hostile);
+        Vector2 hostilePosition = hostileBody.position;
+        AimArmsAt(hostilePosition);
+        if (Vector2.Distance(SelfPosition, hostilePosition) <= Settings.AttackRange) {
+            StopMoving();
+            StartAttack(hostileBody);
+            return;
+        }
+
+        StopAttack();
+        MoveTo(hostilePosition, now);
+    }
+
+    private void CollectGears() {
+        primaryPositions.Clear();
+        gearCandidates.Clear();
+        foreach (GearPickup gear in FindObjectsByType<GearPickup>(FindObjectsSortMode.None)) {
+            if (gear == null || !IsLive(gear) || gear.IsCollected || gear.IsAttracted)
+                continue;
+
+            gearCandidates.Add(gear);
+            primaryPositions.Add(gear.transform.position);
+        }
+    }
+
+    private void CollectHostiles() {
+        primaryPositions.Clear();
+        hostileCandidates.Clear();
+        foreach (RobotStateController robot in FindObjectsByType<RobotStateController>(FindObjectsSortMode.None)) {
+            if (robot == null || robot == stateController || !IsLive(robot))
+                continue;
+            if (!RobotAllegiance.IsHostileTarget(robot, Settings))
+                continue;
+
+            hostileCandidates.Add(robot);
+            primaryPositions.Add(ResolveBodyTransform(robot).position);
+        }
+    }
+
+    private void CollectMachines() {
+        secondaryPositions.Clear();
+        machineCandidates.Clear();
+        if (!Settings.TurnOffMachines)
+            return;
+
+        foreach (BaseMachine machine in FindObjectsByType<BaseMachine>(FindObjectsSortMode.None)) {
+            if (machine == null || !IsLive(machine) || !machine.IsOn || !Settings.CanTurnOff(machine.Type))
+                continue;
+
+            machineCandidates.Add(machine);
+            secondaryPositions.Add(machine.transform.position);
+        }
+    }
+
+    private Component ResolveTarget(AllyIntent intent) {
+        int index = intent.TargetIndex;
+        switch (intent.Kind) {
+            case AllyIntentKind.CollectGear:
+                return index >= 0 && index < gearCandidates.Count ? gearCandidates[index] : null;
+            case AllyIntentKind.AttackHostile:
+                return index >= 0 && index < hostileCandidates.Count ? hostileCandidates[index] : null;
+            case AllyIntentKind.TurnOffMachine:
+                return index >= 0 && index < machineCandidates.Count ? machineCandidates[index] : null;
+            default:
+                return null;
+        }
+    }
+
+    private void MoveTo(Vector2 destination, float now) {
+        if (body == null || !body.IsNavigationInitialized)
+            return;
+
+        bool destinationMoved = !hasPathDestination
+            || Vector2.Distance(destination, lastPathDestination) >= Settings.RepathMoveThreshold;
+        // Something else may clear the path (enemy trigger zones still call StopMovement): ask again.
+        bool pathLost = !body.HasActivePath && !body.HasArrivedAtDestination();
+        if ((!destinationMoved && !pathLost) || now < nextRepathTime)
+            return;
+
+        Vector3 world = new Vector3(destination.x, destination.y, SelfTransform.position.z);
+        body.SetDestination(world, includeUnavailable: true);
+        lastPathDestination = destination;
+        hasPathDestination = true;
+        nextRepathTime = now + Settings.RepathInterval;
+    }
+
+    private void StopMoving() {
+        if (!hasPathDestination)
+            return;
+
+        body?.StopMovement();
+        hasPathDestination = false;
+    }
+
+    private void StartAttack(Transform target) {
+        if (attackController == null || target == null || attackTarget == target)
+            return;
+
+        if (attackController.TryStartAttack(target))
+            attackTarget = target;
+    }
+
+    private void StopAttack() {
+        if (attackTarget == null)
+            return;
+
+        attackController?.StopAttacking();
+        attackTarget = null;
+    }
+
+    private void StopActing() {
+        StopAttack();
+        StopMoving();
+        currentIntent = AllyIntent.Idle(SelfPosition);
+    }
+
+    private void RequestRescan() {
+        nextScanTime = 0f;
+    }
+
+    private void HandleAllyDown() {
+        StopActing();
+        DestroyMarker();
+        isDown = true;
+        RobotAllyRegistry.Unregister(this);
+    }
+
+    private void AimArmsAt(Vector2 position) {
+        foreach (FollowPlayerTriggerHandler handler in armAimHandlers) {
+            if (handler == null || handler.circleCenter == null)
+                continue;
+
+            Vector3 center = handler.circleCenter.position;
+            Vector2 direction = (position - (Vector2)center).normalized;
+            Vector3 aim = center + (Vector3)(direction * handler.radius);
+            aim.z = handler.transform.position.z;
+            handler.transform.position = aim;
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            handler.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+    }
+
+    private void PauseEnemyBehaviour() {
+        brain?.SetPlanPublicationSuspended(true);
+        attackController?.StopAttacking();
+        body?.StopMovement();
+        heart?.ResetIntentStack(repopulateDefaultTask: false);
+
+        Pause(heart);
+        Pause(brain);
+
+        WorkerSlotReturn slotReturn = GetComponent<WorkerSlotReturn>();
+        if (slotReturn != null) {
+            if (slotReturn.IsAwayFromSlot)
+                slotReturn.EndReturn(stopBody: true);
+            Pause(slotReturn);
+        }
+
+        armAimHandlers.Clear();
+        foreach (FollowPlayerTriggerHandler handler in GetComponentsInChildren<FollowPlayerTriggerHandler>(true)) {
+            armAimHandlers.Add(handler);
+            Pause(handler);
+        }
+
+        if (memory != null) {
+            memory.SetPlayerInAttackZone(false);
+            memory.SetPlayerInDetectZone(false);
+        }
+    }
+
+    private void ResumeEnemyBehaviour() {
+        brain?.SetPlanPublicationSuspended(false);
+        for (int i = pausedBehaviours.Count - 1; i >= 0; i--) {
+            if (pausedBehaviours[i] != null)
+                pausedBehaviours[i].enabled = true;
+        }
+
+        pausedBehaviours.Clear();
+        armAimHandlers.Clear();
+    }
+
+    private void Pause(Behaviour behaviour) {
+        if (behaviour == null || !behaviour.enabled)
+            return;
+
+        behaviour.enabled = false;
+        pausedBehaviours.Add(behaviour);
+    }
+
+    private void ApplyVisualCue() {
+        RobotAllySettings activeSettings = Settings;
+        if (activeSettings.TintSprites) {
+            foreach (SpriteRenderer sprite in GetComponentsInChildren<SpriteRenderer>(true)) {
+                if (sprite == null || tintedSprites.ContainsKey(sprite) || sprite.GetComponentInParent<AttackHitbox>() != null)
+                    continue;
+
+                tintedSprites.Add(sprite, sprite.color);
+                sprite.color = sprite.color * activeSettings.AllyTint;
+            }
+        }
+
+        if (activeSettings.ShowMarker)
+            CreateMarker(activeSettings);
+    }
+
+    private void RemoveVisualCue() {
+        foreach (KeyValuePair<SpriteRenderer, Color> pair in tintedSprites) {
+            if (pair.Key != null)
+                pair.Key.color = pair.Value;
+        }
+
+        tintedSprites.Clear();
+        DestroyMarker();
+    }
+
+    private void CreateMarker(RobotAllySettings activeSettings) {
+        if (marker != null)
+            return;
+
+        Material material = activeSettings.MarkerMaterial;
+        if (material == null) {
+            Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+                return;
+
+            runtimeMarkerMaterial = new Material(shader) { name = "AllyMarker (runtime)" };
+            material = runtimeMarkerMaterial;
+        }
+
+        markerMesh = BuildChevronMesh(activeSettings.MarkerSize, activeSettings.MarkerColor);
+        marker = new GameObject("AllyMarker (placeholder)");
+        marker.transform.SetParent(transform, false);
+        marker.AddComponent<MeshFilter>().sharedMesh = markerMesh;
+        MeshRenderer renderer = marker.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.sortingOrder = 10;
+        UpdateMarkerPosition();
+    }
+
+    private void UpdateMarkerPosition() {
+        if (marker == null)
+            return;
+
+        Transform anchor = SelfTransform;
+        Vector3 position = anchor.position + Vector3.up * Settings.MarkerHeight;
+        position.z = anchor.position.z - MarkerDepthOffset;
+        marker.transform.SetPositionAndRotation(position, Quaternion.identity);
+    }
+
+    private void DestroyMarker() {
+        DestroyObject(marker);
+        DestroyObject(markerMesh);
+        DestroyObject(runtimeMarkerMaterial);
+        marker = null;
+        markerMesh = null;
+        runtimeMarkerMaterial = null;
+    }
+
+    /// <summary>
+    /// A flat downward chevron (two triangles) with vertex colours, the placeholder "ally" mark.
+    /// </summary>
+    private static Mesh BuildChevronMesh(float size, Color color) {
+        float half = size * 0.5f;
+        float thickness = size * 0.3f;
+        var mesh = new Mesh { name = "AllyMarkerChevron" };
+        mesh.vertices = new[] {
+            new Vector3(-half, half, 0f),
+            new Vector3(-half + thickness, half, 0f),
+            new Vector3(0f, -half + thickness, 0f),
+            new Vector3(0f, -half, 0f),
+            new Vector3(half - thickness, half, 0f),
+            new Vector3(half, half, 0f)
+        };
+        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5 };
+        mesh.colors = new[] { color, color, color, color, color, color };
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private static void DestroyObject(Object target) {
+        if (target == null)
+            return;
+
+        if (Application.isPlaying)
+            Destroy(target);
+        else
+            DestroyImmediate(target);
+    }
+
+    private Transform ResolvePlayer() {
+        if (playerOverride != null)
+            return playerOverride;
+        if (cachedPlayer != null)
+            return cachedPlayer;
+        if (Application.isPlaying && Time.time < nextPlayerSearchTime)
+            return null;
+
+        nextPlayerSearchTime = Time.time + PlayerSearchInterval;
+        PlayerMovementController movement = FindFirstObjectByType<PlayerMovementController>();
+        if (movement == null)
+            return null;
+
+        cachedPlayer = movement.BodyReference != null ? movement.BodyReference.transform : movement.transform;
+        return cachedPlayer;
+    }
+
+    private static bool IsLive(Behaviour behaviour) {
+        return behaviour.enabled && behaviour.gameObject.activeInHierarchy;
+    }
+
+    private static Transform ResolveBodyTransform(RobotStateController robot) {
+        RobotBodyController robotBody = robot.GetComponent<RobotBodyController>();
+        return robotBody != null && robotBody.BodyReference != null ? robotBody.BodyReference : robot.transform;
+    }
+
+    private Transform SelfTransform => body != null && body.BodyReference != null ? body.BodyReference : transform;
+
+    private Vector2 SelfPosition => SelfTransform.position;
+
+    private void ResolveReferences() {
+        if (stateController == null)
+            stateController = GetComponent<RobotStateController>();
+        if (heart == null)
+            heart = GetComponent<RobotHeartNew>();
+        if (brain == null)
+            brain = GetComponent<RobotBrainNew>();
+        if (body == null)
+            body = GetComponent<RobotBodyController>();
+        if (memory == null)
+            memory = GetComponent<RobotMemoryNew>();
+        if (attackController == null)
+            attackController = GetComponent<RobotAttackController>();
+        if (attackController == null && body != null)
+            attackController = body.AttackController;
+    }
+}

@@ -49,8 +49,8 @@ public class AttackHitbox : MonoBehaviour
         if (!isActive) return;
 
         RobotStateController target = other.GetComponentInParent<RobotStateController>();
-        if (target == null || target == attacker)
-            return; // Ignore self or objects without RobotStateController
+        if (!CanDamage(attacker, target))
+            return; // Ignore self, objects without RobotStateController and friendly robots
 
 
         // Apply damage
@@ -75,6 +75,18 @@ public class AttackHitbox : MonoBehaviour
         isActive = false;
         UpdateIndicator(false);
         Hit?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Whether a hit from <paramref name="attacker"/> may damage <paramref name="target"/>: never itself, and never
+    /// between the player and its allies (see <see cref="RobotAllegiance.AreFriendly"/>).
+    /// </summary>
+    public static bool CanDamage(RobotStateController attacker, RobotStateController target)
+    {
+        if (target == null || target == attacker)
+            return false;
+
+        return !RobotAllegiance.AreFriendly(attacker, target);
     }
 
     private void UpdateIndicator(bool active)
