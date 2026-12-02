@@ -167,6 +167,45 @@ public class MachinePowerLeverTests
         }
     }
 
+    [Test]
+    public void WorkingDesk_PowerLeverUvsCoverWholeTexture()
+    {
+        // A hand-drawn texture must map once, upright, on each part (UV 0..1, bottom-left to top-right).
+        GameObject root = PrefabUtility.LoadPrefabContents(WorkingDeskPath);
+        try
+        {
+            Transform lever = root.GetComponentInChildren<MachinePowerLever>(true).transform;
+            foreach (string part in new[] { "LeverBase", "Handle/HandleArt", "Handle/Knob" })
+            {
+                Mesh mesh = lever.Find(part).GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsNotNull(mesh, part);
+
+                Vector2 min = Vector2.positiveInfinity;
+                Vector2 max = Vector2.negativeInfinity;
+                Vector3[] vertices = mesh.vertices;
+                Vector2[] uvs = mesh.uv;
+                for (int i = 0; i < uvs.Length; i++)
+                {
+                    min = Vector2.Min(min, uvs[i]);
+                    max = Vector2.Max(max, uvs[i]);
+                    if (vertices[i].x > 0.4f)
+                        Assert.Greater(uvs[i].x, 0.5f, part + ": texture mirrored horizontally");
+                    if (vertices[i].y > 0.4f)
+                        Assert.Greater(uvs[i].y, 0.5f, part + ": texture upside down");
+                }
+
+                Assert.AreEqual(0f, min.x, 0.01f, part);
+                Assert.AreEqual(0f, min.y, 0.01f, part);
+                Assert.AreEqual(1f, max.x, 0.01f, part);
+                Assert.AreEqual(1f, max.y, 0.01f, part);
+            }
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
     private FactoryMachine CreateMachine()
     {
         var machineObject = new GameObject("WorkingDesk");

@@ -7,6 +7,28 @@ position et les états. Tu dessines par-dessus ou à côté, dans ton style.
 
 Le dossier est hors de `Assets/` : Unity ne l'importe pas.
 
+## Les PNG à dessiner : dossier `Textures/`
+
+Pour chaque pièce, `Textures/` contient **le PNG exact que la pièce affiche**, au bon format.
+Le mesh affiche l'image entière : le bord gauche du PNG va sur le bord gauche de la pièce, et le haut du PNG
+en haut de la pièce (vérifié en jeu avec une texture de test). La forme est peinte dans sa couleur actuelle ; ce qui est
+**transparent** autour n'est pas affiché (boule, voyant, champignon, pince).
+
+**Dessine directement sur ces PNG** (même taille, même nom) et renvoie-les-moi : je les branche tels quels.
+Tu peux aussi les agrandir, à condition de garder les proportions.
+
+| Fichier | Taille | Pièce |
+|---|---|---|
+| `Levier_Socle.png` | 270 × 360 | socle fixe du levier |
+| `Levier_Tige.png` | 128 × 1024 | tige, verticale, pivot en bas |
+| `Levier_Boule.png` | 168 × 168 | boule (teintée vert/rouge par le jeu : garde-la claire) |
+| `BoutonUrgence_Boitier.png` | 300 × 300 | boîtier jaune |
+| `BoutonUrgence_Champignon.png` | 270 × 180 | champignon rouge (ovale) |
+| `BoutonUrgence_Voyant.png` | 128 × 128 | voyant (teinté par le jeu : garde-le clair) |
+| `Pince.png` | 384 × 128 | une pince, pointe vers la droite, attache à gauche |
+
+Les autres PNG à la racine de ce dossier sont des **captures en jeu**, pour voir la pièce en situation.
+
 ## Comment tes dessins seront branchés
 
 - Chaque forme affiche **la texture entière** (de 0 à 1) : la résolution ne compte pas, seules les **proportions** comptent.
@@ -67,7 +89,12 @@ Pendant le grab, deux petites pinces sortent des côtés de l'avant-bras et s'ou
 - Dessine **une seule pince, la pointe vers la droite**, la base (attache) à gauche. La pince du bas est la même, retournée.
 - Elle est affichée **derrière** l'avant-bras, pour donner l'impression qu'elle en sort.
 
-## 4. Machine à batteries
+## 4. Machine à batteries — EN ATTENTE
+
+Mise de côté : tu dessines toi-même le distributeur. Les batteries +10 à +40 existent déjà
+(`Assets/Resources/Prefabs/IntereableObjects/Battery+10` … `+40`). Idée retenue : 4 boutons, un par batterie ;
+la batterie achetée tombe en bas de la machine et le joueur la ramasse. Le tableau ci-dessous décrit
+seulement la version provisoire actuelle.
 
 Capture : `09_MachineBatteries_contexte.png`. La machine n'est encore placée dans aucune salle : pour la capture,
 je l'ai posée temporairement à côté de la machine Rest.
