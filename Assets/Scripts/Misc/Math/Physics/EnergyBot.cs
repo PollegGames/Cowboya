@@ -24,6 +24,9 @@ public class EnergyBot : MonoBehaviour
     [SerializeField] private float grabEnergyCost = 1f;
 
     private Coroutine rechargeCoroutine;
+    // Set before StartCoroutine returns: the coroutine's first tick runs synchronously and calls
+    // ApplyEnergyChange, which must not start a nested recharge (that refilled energy instantly).
+    private bool isRecharging;
     private bool playerControlled;
     private float nextRechargeStartTime;
 
@@ -239,8 +242,13 @@ public class EnergyBot : MonoBehaviour
         if (stats.CurrentEnergy >= stats.MaxEnergy)
             return;
 
-        if (rechargeCoroutine == null)
-            rechargeCoroutine = StartCoroutine(RechargeCoroutine());
+        if (isRecharging)
+            return;
+
+        isRecharging = true;
+        Coroutine started = StartCoroutine(RechargeCoroutine());
+        if (isRecharging)
+            rechargeCoroutine = started;
     }
 
     private void StopRecharge()
@@ -250,6 +258,7 @@ public class EnergyBot : MonoBehaviour
             StopCoroutine(rechargeCoroutine);
             rechargeCoroutine = null;
         }
+        isRecharging = false;
     }
 
     private IEnumerator RechargeCoroutine()
@@ -277,6 +286,7 @@ public class EnergyBot : MonoBehaviour
         }
 
         rechargeCoroutine = null;
+        isRecharging = false;
     }
 
     private void RegisterEnergySpend()

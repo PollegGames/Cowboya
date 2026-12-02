@@ -76,6 +76,20 @@ public class RestingMachinePlayerRechargeTests {
     }
 
     [Test]
+    public void AddEnergy_WithAutoRecharge_DoesNotRefillToMax() {
+        // Regression: the natural recharge used to restart itself recursively on its first
+        // synchronous tick, so any external energy gain refilled the player instantly.
+        var playerObject = new GameObject("PlayerAutoRecharge");
+        created.Add(playerObject);
+        EnergyBot energy = playerObject.AddComponent<EnergyBot>();
+        energy.SetStats(new RobotStats { MaxEnergy = 100f, CurrentEnergy = 10f, EnergyRechargeRate = 2f });
+
+        energy.AddEnergy(1f);
+
+        Assert.Less(energy.CurrentEnergy, 20f);
+    }
+
+    [Test]
     public void RestingDesk_HasPlayerRechargeOnItsSlot() {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RestingDeskPath);
         Assert.IsNotNull(prefab);
