@@ -183,11 +183,17 @@ public class RobotLocomotionController : MonoBehaviour
     /// <summary>
     /// Keeps the body from being launched by the steps: while walking, removes part of the upward
     /// speed above <see cref="maxWalkUpVelocity"/>. Off while jumping, shortly after a jump, and when
-    /// movement is not driven (faint, dead).
+    /// movement is not driven (faint, dead), and while a lift current carries the body up.
     /// </summary>
     private void FixedUpdate()
     {
         if (!walkGrounding || groundingBody == null || !groundWhileWalking || isJumping)
+        {
+            return;
+        }
+
+        // A lift current is carrying the body up: do not cut its rise speed.
+        if (LiftUpdraft2D.IsLifting(groundingBody))
         {
             return;
         }
