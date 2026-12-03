@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// One of the four drawn buttons of the <see cref="BatteryMachine"/>: an invisible zone over the drawing.
 /// Hit it with the hand like the machine levers (the hand's <see cref="ToggleBox"/> triggers the
-/// <see cref="ToggleButton"/>) or grab it (a grab = one press, like <see cref="EmergencyStopButton"/>) to buy
+/// <see cref="ToggleButton"/>) or grab it (a grab = one press) to buy
 /// the offer at <see cref="OfferIndex"/>. A quad over the drawn button flashes green when the battery drops
 /// and red when the purchase is refused (no image: a plain tinted mesh, hidden the rest of the time).
 /// </summary>

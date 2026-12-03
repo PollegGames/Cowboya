@@ -12,16 +12,13 @@ Le dossier est hors de `Assets/` : Unity ne l'importe pas.
 Pour chaque pièce, `Textures/` contient **le PNG exact que la pièce affiche**, au bon format.
 Le mesh affiche l'image entière : le bord gauche du PNG va sur le bord gauche de la pièce, et le haut du PNG
 en haut de la pièce (vérifié en jeu avec une texture de test). La forme est peinte dans sa couleur actuelle ; ce qui est
-**transparent** autour n'est pas affiché (boule, voyant, champignon, pince).
+**transparent** autour n'est pas affiché (boule, pince).
 
 **Dessine directement sur ces PNG** (même taille, même nom) et renvoie-les-moi : je les branche tels quels.
 Tu peux aussi les agrandir, à condition de garder les proportions.
 
 | Fichier | Taille | Pièce |
 |---|---|---|
-| `BoutonUrgence_Boitier.png` | 300 × 300 | boîtier jaune |
-| `BoutonUrgence_Champignon.png` | 270 × 180 | champignon rouge (ovale) |
-| `BoutonUrgence_Voyant.png` | 128 × 128 | voyant (teinté par le jeu : garde-le clair) |
 | `Pince.png` | 384 × 128 | une pince, pointe vers la droite, attache à gauche |
 
 Les autres PNG à la racine de ce dossier sont des **captures en jeu**, pour voir la pièce en situation.
@@ -42,23 +39,19 @@ Branché avec tes dessins `ButtonWorkerMachineOn.png` / `ButtonWorkerMachineOff.
 la glissière dessinée sur la machine (« H…0 »). En haut, vert = ON ; en bas, rouge = OFF. Le joueur le pousse
 ou l'attrape avec la main. Plus rien à dessiner.
 
-## 2. Bouton d'arrêt d'urgence — machines Rest, Security, Spawn
+## 2. Câble et prise murale — machines Rest, Security, Spawn — FAIT
 
-Captures : `04_BoutonUrgence_contexte_Rest.png`, `05_…_Security.png`, `06_…_Spawn.png`,
-`07_BoutonUrgence_zoom_ON.png`, `08_BoutonUrgence_zoom_OFF_enfonce.png`
+Branché avec tes dessins `CableToSocket.png` (le câble et sa fiche) et `SocketForCable.png` (la prise au mur).
+Le câble part du coin bas-droit de chaque machine et va dans la prise, comme sur ton dessin (fait au coin de la
+machine Spawn ; il est déplacé au coin de la Rest et de la Security).
 
-Le joueur appuie dessus avec la main : **enfoncé = machine OFF**, un nouvel appui la rallume.
+- Le joueur attrape la fiche et la tire hors de la prise : la machine s'éteint tout de suite.
+- Le câble suit la main (ton dessin de câble est plié et étiré entre la machine et la fiche).
+- La machine ne se rallume que si la fiche est remise **sur la prise et lâchée**. Lâchée ailleurs, elle tombe par terre.
+- Un garde qui rallume la machine rebranche la fiche.
 
-| Pièce | Taille en jeu | Proportions | Taille conseillée |
-|---|---|---|---|
-| Boîtier (fixe, jaune) | 0,50 × 0,50 | carré | 100 × 100 px (ou 300 × 300) |
-| Champignon rouge | 0,45 × 0,30 | 3 : 2 | 90 × 60 px (ou 300 × 200) |
-| Voyant | 0,13 de diamètre | rond | 40 × 40 px |
-
-- États : champignon **relevé** (rouge vif) en ON, **enfoncé** (rouge foncé, un peu plus bas) en OFF.
-  Tu peux dessiner **deux versions du champignon** (relevé / enfoncé), ou une seule et le jeu le fonce.
-- Le voyant est teinté par le jeu (vert ON / rouge OFF) : dessine-le en gris clair.
-- Ces pièces utilisent pour l'instant un matériau commun : je créerai leurs matériaux à part quand tu auras les dessins.
+Plus rien à dessiner. Si tu redessines le câble ou la prise, garde-les au même endroit de la toile (ou dis-le-moi :
+la ligne du câble est mesurée dans `MachinePowerCable.CenterLinePixels`).
 
 ## 3. Pinces de l'avant-bras — grab du joueur
 
