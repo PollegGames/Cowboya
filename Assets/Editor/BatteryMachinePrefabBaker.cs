@@ -12,7 +12,8 @@ using Object = UnityEngine.Object;
 ///   (same tiling/offset) showing the vending machine drawing;
 /// - <see cref="BatteryMachine"/> with the Battery+10..+40 prefabs, four invisible button zones on the drawn
 ///   buttons 1-4 and the hatch (bottom left) where bought batteries appear;
-/// - placed once in ROOM_Furnace (1920-wide room present in every level), right of the furnace.
+/// - placed once in ROOM_resting (rest room), slid right until it covers neither the rest machine nor the
+///   collector spawn; removed from the rooms of earlier bakes (ROOM_Furnace).
 /// Menu Cowboya/Economy/Bake Battery Machine, or batch mode: -executeMethod BatteryMachinePrefabBaker.Bake.
 /// Re-running rebuilds the prefab; the room instance is only added when missing.
 /// </summary>
@@ -24,8 +25,33 @@ public static class BatteryMachinePrefabBaker {
     public const string BodyMaterialPath = "Assets/Materials and Shaders/Materials/BatteriesVendorMachine.mat";
     public const string FeedbackMaterialPath = "Assets/Materials and Shaders/Materials/BatteriesVendorButtonFeedback.mat";
     public const string OldPlaceholderFolder = "Assets/Materials and Shaders/Materials/BatteryMachine";
-    public const string RoomPath = "Assets/Resources/Prefabs/Map/ROOM_Furnace.prefab";
+    /// <summary>Rest room: where robots recharge, the machine sells energy.</summary>
+    public const string RoomPath = "Assets/Resources/Prefabs/Map/ROOM_resting.prefab";
+    /// <summary>Rooms where an earlier bake placed the machine; it is removed from them.</summary>
+    public static readonly string[] FormerRoomPaths = { "Assets/Resources/Prefabs/Map/ROOM_Furnace.prefab" };
     public const string RoomInstanceName = "BatteryMachine";
+
+    /// <summary>A drawing already in the room, by texture name, with its horizontal extent as texture fractions.</summary>
+    private readonly struct RoomArt {
+        public readonly string TextureName;
+        public readonly float Left;
+        public readonly float Right;
+
+        public RoomArt(string textureName, float leftPixel, float rightPixel, float textureWidth) {
+            TextureName = textureName;
+            Left = leftPixel / textureWidth;
+            Right = rightPixel / textureWidth;
+        }
+    }
+
+    /// <summary>Drawings the vending machine must not cover in the rest room (bounds measured on the PNGs).</summary>
+    private static readonly RoomArt[] ArtToAvoid = {
+        new RoomArt("RestingMachineOn", 920f, 1232f, 2360f),
+        new RoomArt("RestingMachineOff", 920f, 1232f, 2360f),
+        new RoomArt("SpawnCollectorBackground", 1340f, 1484f, 2360f),
+        new RoomArt("SpawnCollectorTop", 1348f, 1480f, 2360f),
+        new RoomArt("SpawnCollectorBottom", 1344f, 1480f, 2360f),
+    };
 
     public static readonly string[] BatteryPrefabPaths = {
         "Assets/Resources/Prefabs/IntereableObjects/Battery+10.prefab",
@@ -36,13 +62,12 @@ public static class BatteryMachinePrefabBaker {
 
     /// <summary>Room-local position: WorkingDesk's in ROOM_Work (same canvas), at machine depth 0.2 (actors: 0.35).</summary>
     private static readonly Vector3 RoomLocalPosition = new Vector3(1.39028f, 0.2f, -0.85f);
-    /// <summary>Furnace drawing (Furnace.png, 1920 wide) and FurnaceTop drawing (2360 wide): right edges as texture fractions.</summary>
-    private const float FurnaceArtRight = 1050f / 1920f;
-    private const float FurnaceTopArtRight = 1324f / 2360f;
+    /// <summary>Vending machine drawing extent in BatteriesVendorMachine.png (1920 wide).</summary>
     private const float VendorArtLeft = 1100f / 1920f;
+    private const float VendorArtRight = 1244f / 1920f;
     private const float ArtMiddleY = 0.5f;
-    /// <summary>Gap kept between the furnace art and the vending machine art (world units).</summary>
-    private const float GapToFurnace = 0.5f;
+    /// <summary>Gap kept between another drawing and the vending machine drawing (world units).</summary>
+    private const float GapToOtherArt = 0.5f;
 
     [MenuItem("Cowboya/Economy/Bake Battery Machine")]
     public static void Bake() {
@@ -118,6 +143,9 @@ public static class BatteryMachinePrefabBaker {
     }
 
     private static void PlaceInRoom() {
+        foreach (string formerRoom in FormerRoomPaths)
+            RemoveFromRoom(formerRoom);
+
         GameObject machinePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
         GameObject room = PrefabUtility.LoadPrefabContents(RoomPath);
         try {
@@ -126,23 +154,23 @@ public static class BatteryMachinePrefabBaker {
                 return;
             }
 
-            Transform furnace = FindPrefabInstance(room, "Furnace");
-            Transform parent = furnace != null ? furnace.parent : room.transform;
+            Transform restMachine = FindPrefabInstance(room, "RestingDesk");
+            Transform parent = restMachine != null ? restMachine.parent : room.transform;
             var vendor = (GameObject)PrefabUtility.InstantiatePrefab(machinePrefab, parent);
             vendor.name = RoomInstanceName;
             vendor.transform.localRotation = Quaternion.identity;
             vendor.transform.localPosition = RoomLocalPosition;
             vendor.transform.localScale = Vector3.one;
 
-            WarpMeshXYSkew furnaceWarp = furnace != null ? furnace.GetComponent<WarpMeshXYSkew>() : null;
+            WarpMeshXYSkew restWarp = restMachine != null ? restMachine.GetComponentInChildren<WarpMeshXYSkew>(true) : null;
             WarpMeshXYSkew vendorWarp = vendor.GetComponent<WarpMeshXYSkew>();
             if (vendorWarp != null) {
-                vendorWarp.roomManager = furnaceWarp != null && furnaceWarp.roomManager != null
-                    ? furnaceWarp.roomManager
+                vendorWarp.roomManager = restWarp != null && restWarp.roomManager != null
+                    ? restWarp.roomManager
                     : room.GetComponentInChildren<RoomManager>(true);
             }
 
-            KeepRightOfFurnace(room, furnace, vendor);
+            KeepClearOfOtherArt(room, vendor);
             PrefabUtility.SaveAsPrefabAsset(room, RoomPath);
             Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Battery machine placed in {RoomPath} at {vendor.transform.localPosition}.");
         } finally {
@@ -150,43 +178,99 @@ public static class BatteryMachinePrefabBaker {
         }
     }
 
-    /// <summary>Slides the machine right until its drawing clears the furnace drawings (measured on their textures).</summary>
-    private static void KeepRightOfFurnace(GameObject room, Transform furnace, GameObject vendor) {
-        float furnaceRight = float.NegativeInfinity;
-        furnaceRight = Mathf.Max(furnaceRight, ArtRightEdge(furnace, FurnaceArtRight));
-        furnaceRight = Mathf.Max(furnaceRight, ArtRightEdge(FindPrefabInstance(room, "FurnaceTop"), FurnaceTopArtRight));
+    private static void RemoveFromRoom(string roomPath) {
+        GameObject room = PrefabUtility.LoadPrefabContents(roomPath);
+        try {
+            BatteryMachine[] machines = room.GetComponentsInChildren<BatteryMachine>(true);
+            if (machines.Length == 0)
+                return;
 
-        MeshFilter vendorFilter = vendor.GetComponent<MeshFilter>();
-        bool built = RebuildProBuilderMesh(vendor);
-        MachineArtCanvas canvas = MachineArtCanvas.FromBody(vendor);
-        if (canvas != null && !float.IsNegativeInfinity(furnaceRight)
-            && canvas.TryGetPoint(new Vector2(VendorArtLeft, ArtMiddleY), out Vector3 vendorLeft)) {
-            float shift = furnaceRight + GapToFurnace - vendorLeft.x;
-            if (shift > 0f)
-                vendor.transform.position += Vector3.right * shift;
-            Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Furnace art right edge x={furnaceRight:0.00}, "
-                + $"vending machine art left edge x={vendorLeft.x:0.00}, shift={Mathf.Max(0f, shift):0.00}.");
-        } else {
-            Debug.LogWarning($"[{nameof(BatteryMachinePrefabBaker)}] Could not measure the furnace overlap; check the placement by eye.");
+            foreach (BatteryMachine machine in machines) {
+                GameObject instance = PrefabUtility.GetOutermostPrefabInstanceRoot(machine.gameObject);
+                Object.DestroyImmediate(instance != null ? instance : machine.gameObject);
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(room, roomPath);
+            Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Battery machine removed from {roomPath}.");
+        } finally {
+            PrefabUtility.UnloadPrefabContents(room);
         }
-
-        if (built && vendorFilter != null)
-            vendorFilter.sharedMesh = null;
     }
 
-    private static float ArtRightEdge(Transform machine, float rightFraction) {
-        if (machine == null)
-            return float.NegativeInfinity;
+    /// <summary>
+    /// Slides the machine right until its drawing clears every other drawing of <see cref="ArtToAvoid"/> in the room
+    /// (each found by its texture and mapped through its own mesh and material).
+    /// </summary>
+    private static void KeepClearOfOtherArt(GameObject room, GameObject vendor) {
+        var occupied = new System.Collections.Generic.List<Vector2>();
+        foreach (MeshRenderer renderer in room.GetComponentsInChildren<MeshRenderer>(true)) {
+            if (renderer.gameObject == vendor || renderer.transform.IsChildOf(vendor.transform))
+                continue;
 
-        MeshFilter filter = machine.GetComponent<MeshFilter>();
-        bool built = RebuildProBuilderMesh(machine.gameObject);
-        MachineArtCanvas canvas = MachineArtCanvas.FromBody(machine.gameObject);
-        float right = canvas != null && canvas.TryGetPoint(new Vector2(rightFraction, ArtMiddleY), out Vector3 point)
-            ? point.x
-            : float.NegativeInfinity;
+            Texture texture = MainTexture(renderer.sharedMaterial);
+            if (texture == null)
+                continue;
+
+            foreach (RoomArt art in ArtToAvoid) {
+                if (texture.name != art.TextureName)
+                    continue;
+                if (TryArtExtent(renderer.gameObject, art.Left, art.Right, out Vector2 extent)) {
+                    occupied.Add(extent);
+                    Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] '{art.TextureName}' on '{renderer.name}' covers x {extent.x:0.00}..{extent.y:0.00}.");
+                }
+            }
+        }
+
+        if (!TryArtExtent(vendor, VendorArtLeft, VendorArtRight, out Vector2 vendorExtent)) {
+            Debug.LogWarning($"[{nameof(BatteryMachinePrefabBaker)}] Could not measure the vending machine drawing; check the placement by eye.");
+            return;
+        }
+
+        float shift = 0f;
+        for (int pass = 0; pass < occupied.Count + 1; pass++) {
+            bool moved = false;
+            foreach (Vector2 extent in occupied) {
+                float left = vendorExtent.x + shift;
+                float right = vendorExtent.y + shift;
+                if (right + GapToOtherArt > extent.x && left - GapToOtherArt < extent.y) {
+                    shift = extent.y + GapToOtherArt - vendorExtent.x;
+                    moved = true;
+                }
+            }
+
+            if (!moved)
+                break;
+        }
+
+        vendor.transform.position += Vector3.right * shift;
+        Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Vending machine drawing x {vendorExtent.x + shift:0.00}..{vendorExtent.y + shift:0.00} (shift {shift:0.00}).");
+    }
+
+    /// <summary>World x range of a drawing's horizontal extent on a machine body (left, right).</summary>
+    private static bool TryArtExtent(GameObject body, float leftFraction, float rightFraction, out Vector2 extent) {
+        extent = Vector2.zero;
+        MeshFilter filter = body.GetComponent<MeshFilter>();
+        bool built = RebuildProBuilderMesh(body);
+        MachineArtCanvas canvas = MachineArtCanvas.FromBody(body);
+        bool found = false;
+        if (canvas != null
+            && canvas.TryGetPoint(new Vector2(leftFraction, ArtMiddleY), out Vector3 left)
+            && canvas.TryGetPoint(new Vector2(rightFraction, ArtMiddleY), out Vector3 right)) {
+            extent = new Vector2(Mathf.Min(left.x, right.x), Mathf.Max(left.x, right.x));
+            found = true;
+        }
+
         if (built && filter != null)
             filter.sharedMesh = null;
-        return right;
+        return found;
+    }
+
+    private static Texture MainTexture(Material material) {
+        if (material == null)
+            return null;
+        if (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null)
+            return material.GetTexture("_BaseMap");
+        return material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
     }
 
     private static Transform FindPrefabInstance(GameObject room, string prefabName) {

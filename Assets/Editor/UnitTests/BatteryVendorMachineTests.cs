@@ -303,15 +303,22 @@ public class BatteryVendorMachineTests {
     }
 
     [Test]
-    public void FurnaceRoom_HasTheMachine() {
+    public void RestRoom_HasTheMachine_OtherRoomsDoNot() {
+        Assert.AreEqual("Assets/Resources/Prefabs/Map/ROOM_resting.prefab", BatteryMachinePrefabBaker.RoomPath);
         GameObject room = AssetDatabase.LoadAssetAtPath<GameObject>(BatteryMachinePrefabBaker.RoomPath);
         Assert.IsNotNull(room);
-        BatteryMachine machine = room.GetComponentInChildren<BatteryMachine>(true);
-        Assert.IsNotNull(machine, "The battery machine is placed in ROOM_Furnace.");
+        BatteryMachine[] machines = room.GetComponentsInChildren<BatteryMachine>(true);
+        Assert.AreEqual(1, machines.Length, "One battery machine in the rest room.");
+        BatteryMachine machine = machines[0];
         Assert.AreEqual(0, machine.gameObject.layer, "Visible layer (Default).");
         WarpMeshXYSkew warp = machine.GetComponent<WarpMeshXYSkew>();
         Assert.IsNotNull(warp);
-        Assert.IsNotNull(warp.roomManager, "Warps with the room like the furnace.");
+        Assert.IsNotNull(warp.roomManager, "Warps with the room like the rest machine.");
+
+        foreach (string formerRoom in BatteryMachinePrefabBaker.FormerRoomPaths) {
+            GameObject other = AssetDatabase.LoadAssetAtPath<GameObject>(formerRoom);
+            Assert.IsEmpty(other.GetComponentsInChildren<BatteryMachine>(true), $"{formerRoom} no longer has it.");
+        }
     }
 
     // ---------- Helpers ----------

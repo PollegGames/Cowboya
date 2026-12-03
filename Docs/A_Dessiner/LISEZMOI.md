@@ -77,7 +77,7 @@ Pendant le grab, deux petites pinces sortent des côtés de l'avant-bras et s'ou
 ## 4. Machine à batteries — FAITE avec ton dessin
 
 Ton dessin `Assets/Resources/Furnitures/BatteriesVendorMachine.png` est en place (prefab
-`Prefabs/Map/Basic/Machines/BatteryMachine.prefab`, posé dans `ROOM_Furnace`, à droite du four). Plus rien à dessiner.
+`Prefabs/Map/Basic/Machines/BatteryMachine.prefab`, posé dans la salle Rest `ROOM_resting`, à droite de la machine Rest et du spawn du collecteur). Plus rien à dessiner.
 
 - Les 4 boutons dessinés (1 à 4) sont des zones invisibles : 1 = +10 (5 engrenages), 2 = +20 (10), 3 = +30 (15),
   4 = +40 (20). Un rectangle vert (achat) ou rouge (refus) clignote sur le bouton pressé.
