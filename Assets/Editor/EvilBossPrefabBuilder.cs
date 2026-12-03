@@ -21,8 +21,17 @@ public static class EvilBossPrefabBuilder {
     public const string BossPrefabPath = "Assets/Resources/Prefabs/Robots/Boss/BossMony.prefab";
     public const string EnemyManagerPath = "Assets/Resources/Prefabs/Map/EnemyManager.prefab";
 
-    /// <summary>The Evil Boss root scale is the Boss root scale times this.</summary>
-    public const float ScaleOverBoss = 1.5f;
+    /// <summary>The Evil Boss body (solid colliders, rest pose) is this many times as tall as the Boss body.</summary>
+    public const float HeightOverBoss = 1.15f;
+
+    /// <summary>
+    /// Highest the drawn Evil Boss may stand (world units, horns included), so it fits under a room's
+    /// ceiling with margin: rooms are about 8.6 units from floor to ceiling.
+    /// </summary>
+    public const float MaxStandingHeight = 7.6f;
+
+    /// <summary>Floor-to-ceiling height of a room (TestingSceneBot rooms), used to check the margin.</summary>
+    public const float RoomHeight = 8.6f;
 
     /// <summary>Every body rigidbody mass is multiplied by this (heavier, harder to push).</summary>
     public const float MassMultiplier = 2f;
@@ -150,10 +159,26 @@ public static class EvilBossPrefabBuilder {
         Debug.Log($"[EvilBossPrefabBuilder] Built {PrefabPath}.");
     }
 
-    /// <summary>Root scale of the Boss prefab.</summary>
-    public static float BossRootScale() {
+    /// <summary>Rest-pose height of the Boss body (solid colliders), in world units.</summary>
+    public static float BossBodyHeight() {
         GameObject boss = AssetDatabase.LoadAssetAtPath<GameObject>(BossPrefabPath);
-        return boss != null ? boss.transform.localScale.y : 0.8f;
+        return boss != null ? EvilBossBodyMetrics.ColliderHeight(boss) : 6f;
+    }
+
+    /// <summary>
+    /// Root scale that makes the robot's body <see cref="HeightOverBoss"/> times the Boss's, but never taller
+    /// than <see cref="MaxStandingHeight"/> once drawn.
+    /// </summary>
+    private static float ComputeTargetScale(GameObject root) {
+        float scale = root.transform.localScale.y;
+        float bodyHeight = EvilBossBodyMetrics.ColliderHeight(root);
+        float drawnHeight = EvilBossBodyMetrics.SpriteHeight(root, "EvilBoss_");
+        float ratio = BossBodyHeight() * HeightOverBoss / bodyHeight;
+        if (drawnHeight > 0f) {
+            ratio = Mathf.Min(ratio, MaxStandingHeight / drawnHeight);
+        }
+
+        return scale * ratio;
     }
 
     private static Dictionary<string, RectInt> FindDrawnParts(out int textureHeight) {
@@ -443,8 +468,7 @@ public static class EvilBossPrefabBuilder {
         var grabbable = root.AddComponent<EnemyGrabbable>();
         root.AddComponent<PooledEnemy>();
 
-        float bossScale = BossRootScale();
-        float targetScale = bossScale * ScaleOverBoss;
+        float targetScale = ComputeTargetScale(root);
         float sizeRatio = targetScale / root.transform.localScale.y;
 
         var locomotion = root.GetComponent<RobotLocomotionController>();
