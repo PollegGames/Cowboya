@@ -79,8 +79,10 @@ Pendant le grab, deux petites pinces sortent des côtés de l'avant-bras et s'ou
 Ton dessin `Assets/Resources/Furnitures/BatteriesVendorMachine.png` est en place (prefab
 `Prefabs/Map/Basic/Machines/BatteryMachine.prefab`, posé dans la salle Rest `ROOM_resting`, à droite de la machine Rest et du spawn du collecteur). Plus rien à dessiner.
 
-- Les 4 boutons dessinés (1 à 4) sont des zones invisibles : 1 = +10 (5 engrenages), 2 = +20 (10), 3 = +30 (15),
-  4 = +40 (20). Un rectangle vert (achat) ou rouge (refus) clignote sur le bouton pressé.
+- La vitrine montre tes 4 dessins `Battery+10` … `+40` (en haut : +10, +20 ; en bas : +30, +40).
+- Les 4 boutons dessinés (1 à 4) et les 4 batteries de la vitrine sont des zones invisibles : 1 = +10 (5 engrenages),
+  2 = +20 (10), 3 = +30 (15), 4 = +40 (20). Un rectangle vert (achat) ou rouge (refus) clignote sur la zone pressée.
+- La machine ne se déforme plus avec la salle (comme la machine Rest) : elle reste à côté de l'arche.
 - La batterie achetée (tes prefabs `Battery+10` … `+40`) apparaît dans la trappe en bas à gauche ; en la ramassant,
   le joueur gagne l'énergie max pour le niveau en cours.
 - Si tu redessines la machine en déplaçant les boutons ou la trappe, dis-le-moi : leurs positions sont mesurées sur le
