@@ -7626,10 +7626,10 @@ MonoBehaviour:
   sortingOrderOffset: 1
   fallbackSortingOrder: 20
   forearmRenderers:
-  - {fileID: 2248364049748299357}
+  - {fileID: 4505250746752143809}
   glowMaterial: {fileID: 2100000, guid: 2cd93928350a47c2899c2bbfab6c47f7, type: 2}
-  glowColor: {r: 1, g: 0.92, b: 0.7, a: 1}
-  glowStrength: 0.6
+  glowColor: {r: 1, g: 0.82, b: 0.62, a: 1}
+  glowStrength: 0.65
   flashBoost: 0.35
   flashDuration: 0.1
   minimumGlowTime: 0.18
@@ -7666,10 +7666,10 @@ MonoBehaviour:
   sortingOrderOffset: 1
   fallbackSortingOrder: 20
   forearmRenderers:
-  - {fileID: 4505250746752143809}
+  - {fileID: 2248364049748299357}
   glowMaterial: {fileID: 2100000, guid: 2cd93928350a47c2899c2bbfab6c47f7, type: 2}
-  glowColor: {r: 1, g: 0.92, b: 0.7, a: 1}
-  glowStrength: 0.6
+  glowColor: {r: 1, g: 0.82, b: 0.62, a: 1}
+  glowStrength: 0.65
   flashBoost: 0.35
   flashDuration: 0.1
   minimumGlowTime: 0.18

@@ -283,6 +283,55 @@ public class ForearmFeedbackVisualTests {
     }
 
     [Test]
+    public void PlayerPrefab_EachVisualDrivesTheSpritesOfItsOwnArm() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        Assert.IsNotNull(prefab, PlayerPrefabPath);
+
+        ForearmFeedbackVisual[] visuals = prefab.GetComponentsInChildren<ForearmFeedbackVisual>(true);
+        Assert.AreEqual(2, visuals.Length);
+        foreach (ForearmFeedbackVisual forearmVisual in visuals) {
+            Transform bone = forearmVisual.transform;
+            var serialized = new SerializedObject(forearmVisual);
+            var hitbox = (AttackHitbox)serialized.FindProperty("attackSource").objectReferenceValue;
+            var attractor = (GrabHandAttractor)serialized.FindProperty("grabSource").objectReferenceValue;
+            Assert.IsTrue(hitbox.transform.IsChildOf(bone), bone.name + " glows for its own hitbox");
+            Assert.IsTrue(attractor.transform.IsChildOf(bone), bone.name + " shows pincers for its own grab box");
+
+            SerializedProperty forearms = serialized.FindProperty("forearmRenderers");
+            for (int i = 0; i < forearms.arraySize; i++) {
+                var sprite = (SpriteRenderer)forearms.GetArrayElementAtIndex(i).objectReferenceValue;
+                List<Transform> skinBones = ReadSkinBones(sprite.gameObject);
+                Assert.IsNotEmpty(skinBones, sprite.name + " is a skinned sprite");
+                Assert.IsTrue(skinBones.Exists(skinBone => skinBone == bone || skinBone.IsChildOf(bone)),
+                    bone.name + " must light the sprite deformed by this bone, not '" + sprite.name + "' (bones: "
+                    + string.Join(", ", skinBones.ConvertAll(skinBone => skinBone.name)) + ")");
+            }
+        }
+    }
+
+    private static List<Transform> ReadSkinBones(GameObject spriteObject) {
+        var bones = new List<Transform>();
+        foreach (Component component in spriteObject.GetComponents<Component>()) {
+            if (component == null) {
+                continue;
+            }
+
+            SerializedProperty boneList = new SerializedObject(component).FindProperty("m_BoneTransforms");
+            if (boneList == null || !boneList.isArray) {
+                continue;
+            }
+
+            for (int i = 0; i < boneList.arraySize; i++) {
+                if (boneList.GetArrayElementAtIndex(i).objectReferenceValue is Transform skinBone) {
+                    bones.Add(skinBone);
+                }
+            }
+        }
+
+        return bones;
+    }
+
+    [Test]
     public void PlayerPrefab_UsesForearmVisualsInsteadOfRectangles() {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         Assert.IsNotNull(prefab, PlayerPrefabPath);
@@ -298,6 +347,11 @@ public class ForearmFeedbackVisualTests {
             Assert.IsNotNull(glow, forearmVisual.name + " glow material");
             Assert.AreEqual(ForearmFeedbackVisual.GlowShaderName, glow.shader.name, forearmVisual.name + " glow shader");
             Assert.GreaterOrEqual(serialized.FindProperty("glowStrength").floatValue, 0.4f, forearmVisual.name + " glow strength");
+            Color tone = serialized.FindProperty("glowColor").colorValue;
+            Assert.Greater(tone.r - tone.g, 0.12f, forearmVisual.name + " glow leans slightly red");
+            Assert.Greater(tone.g, 0.7f, forearmVisual.name + " glow stays light, not plain red");
+            float perceived = tone.grayscale * serialized.FindProperty("glowStrength").floatValue;
+            Assert.AreEqual(0.55f, perceived, 0.03f, forearmVisual.name + " same perceived glow strength as before");
             SerializedProperty forearms = serialized.FindProperty("forearmRenderers");
             Assert.AreEqual(1, forearms.arraySize, forearmVisual.name + " forearm renderer");
             Assert.IsNotNull(forearms.GetArrayElementAtIndex(0).objectReferenceValue, forearmVisual.name + " forearm renderer");

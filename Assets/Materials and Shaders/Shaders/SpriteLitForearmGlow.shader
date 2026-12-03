@@ -13,7 +13,7 @@ Shader "Cowboya/2D/Sprite-Lit-Forearm-Glow"
         _NormalMap("Normal Map", 2D) = "bump" {}
         [MaterialToggle] _ZWrite("ZWrite", Float) = 0
 
-        _GlowColor("Glow Color", Color) = (1, 0.92, 0.7, 1)
+        _GlowColor("Glow Color", Color) = (1, 0.82, 0.62, 1)
         _GlowAmount("Glow Amount", Range(0, 1)) = 0
 
         // Legacy properties. They're here so that materials using this shader can gracefully fallback to the legacy sprite shader.

@@ -72,9 +72,9 @@ public class ForearmFeedbackVisual : MonoBehaviour {
     [SerializeField, Tooltip("Material using the 'Cowboya/2D/Sprite-Lit-Forearm-Glow' shader, put on the forearm sprites while they glow (a private copy is made). Empty = built from the shader.")]
     private Material glowMaterial;
     [SerializeField, Tooltip("Colour the forearm is lifted toward. Light colours give the strongest glow.")]
-    private Color glowColor = new Color(1f, 0.92f, 0.7f, 1f);
+    private Color glowColor = new Color(1f, 0.82f, 0.62f, 1f);
     [SerializeField, Range(0f, 1f), Tooltip("Steady glow strength during the attack (0 = none, 1 = forearm fully lifted to the glow colour).")]
-    private float glowStrength = 0.6f;
+    private float glowStrength = 0.65f;
     [SerializeField, Range(0f, 1f), Tooltip("Extra strength added at the very start of a strike (total is capped at 1).")]
     private float flashBoost = 0.35f;
     [SerializeField, Min(0f), Tooltip("Duration (seconds) of the start-of-strike flash.")]
