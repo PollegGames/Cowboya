@@ -87,7 +87,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 116.324684
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -108,7 +108,7 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 2048
+    maxTextureSize: 4096
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 1
@@ -149,287 +149,309 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: EvilBoss_0
+      name: EvilBoss_Head
       rect:
         serializedVersion: 2
-        x: 1100
-        y: 851
-        width: 490
-        height: 381
+        x: 1287
+        y: 1072
+        width: 109
+        height: 112
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 99c2f9208ad054590800000000000000
-      internalID: -7690725773415600999
+      spriteID: f0f06e33e0161c844bc6f80bbf53eb3a
+      internalID: -363979454
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_1
+      name: EvilBoss_Hips
       rect:
         serializedVersion: 2
-        x: 1289
-        y: 1185
-        width: 31
-        height: 49
+        x: 1251
+        y: 670
+        width: 173
+        height: 77
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 15415bdb2ee143c60800000000000000
-      internalID: 7796890814079374417
+      spriteID: 939fc951182a1b24ea21676f7ca929c0
+      internalID: 388095285
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_2
+      name: EvilBoss_Horns
       rect:
         serializedVersion: 2
-        x: 1080
-        y: 675
-        width: 100
-        height: 185
+        x: 1288
+        y: 1184
+        width: 110
+        height: 50
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 0723f67ac37137db0800000000000000
-      internalID: -4795463628944887184
+      spriteID: 99c719e354b5ed94e8b0d7b184f85397
+      internalID: 439162494
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_3
+      name: EvilBoss_Belly
       rect:
         serializedVersion: 2
-        x: 1255
-        y: 758
-        width: 184
-        height: 192
+        x: 1258
+        y: 862
+        width: 177
+        height: 84
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 02b93f97773d5bba0800000000000000
-      internalID: -6073716012338668768
+      spriteID: f10df944f4b4afc41bc0b5039701e921
+      internalID: -1377527424
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_4
+      name: EvilBoss_Chest
       rect:
         serializedVersion: 2
-        x: 1489
-        y: 656
-        width: 100
-        height: 185
+        x: 1194
+        y: 957
+        width: 299
+        height: 115
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: e81dbfcc2e07a8c30800000000000000
-      internalID: 4362423308465721742
+      spriteID: 54f86e64654262d449c15f4d8d8e7639
+      internalID: -2141380565
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_5
+      name: EvilBoss_Forearm_Left
       rect:
         serializedVersion: 2
-        x: 1231
-        y: 484
-        width: 105
-        height: 182
+        x: 1083
+        y: 677
+        width: 96
+        height: 184
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 2d414a4d947ad0280800000000000000
-      internalID: -9075413738539707182
+      spriteID: 5355f0d6028a208499323724887caddb
+      internalID: -1503857028
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_6
+      name: EvilBoss_Forearm_Right
       rect:
         serializedVersion: 2
-        x: 1248
-        y: 664
-        width: 184
-        height: 86
+        x: 1492
+        y: 658
+        width: 96
+        height: 184
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: 29c26eaf5f769ec00800000000000000
-      internalID: 930389104202755218
+      spriteID: d8fd1770bf50b674d9b1d1679b2ee29f
+      internalID: -1264163470
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: EvilBoss_7
+      name: EvilBoss_Shin_Left
       rect:
         serializedVersion: 2
-        x: 1310
-        y: 663
-        width: 22
-        height: 6
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 881f2de5b2e5b1200800000000000000
-      internalID: 151818552814530952
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: EvilBoss_8
-      rect:
-        serializedVersion: 2
-        x: 1333
-        y: 527
-        width: 7
-        height: 14
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 570b9561dfb19ade0800000000000000
-      internalID: -1321494241840877451
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: EvilBoss_9
-      rect:
-        serializedVersion: 2
-        x: 1353
-        y: 474
-        width: 105
-        height: 188
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: b964e6fc0e7901480800000000000000
-      internalID: -8930471069267114341
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: EvilBoss_10
-      rect:
-        serializedVersion: 2
-        x: 1455
-        y: 517
-        width: 7
-        height: 14
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: 8b6110f93cd7524a0800000000000000
-      internalID: -6618745798211332424
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: EvilBoss_11
-      rect:
-        serializedVersion: 2
-        x: 1204
-        y: 281
-        width: 126
-        height: 187
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: f3f20d38669049e80800000000000000
-      internalID: -8172897087867834561
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: EvilBoss_12
-      rect:
-        serializedVersion: 2
-        x: 1347
+        x: 1208
         y: 286
-        width: 126
-        height: 187
+        width: 117
+        height: 179
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: fae3321a9b4b05170800000000000000
-      internalID: 8165224833788100271
+      spriteID: ea046b2f456e3804a869de6f2c220678
+      internalID: -1121350638
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_Shin_Right
+      rect:
+        serializedVersion: 2
+        x: 1351
+        y: 291
+        width: 117
+        height: 179
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8d6355872d0d314997c59ef9da5b45f
+      internalID: 88939194
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_Thigh_Left
+      rect:
+        serializedVersion: 2
+        x: 1238
+        y: 486
+        width: 96
+        height: 181
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3662cc43062f1aa4ca1ccc4200f68501
+      internalID: -685545685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_Thigh_Right
+      rect:
+        serializedVersion: 2
+        x: 1360
+        y: 475
+        width: 96
+        height: 183
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eb129493fcd99244a85e5c4a324dcdac
+      internalID: 72693872
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_UpperArm_Left
+      rect:
+        serializedVersion: 2
+        x: 1103
+        y: 872
+        width: 88
+        height: 174
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9e81a8e500edf3648b7a8aa619140fe3
+      internalID: -1026752956
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_UpperArm_Right
+      rect:
+        serializedVersion: 2
+        x: 1497
+        y: 854
+        width: 89
+        height: 174
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d731797d3407afd4cacd7876947ef81e
+      internalID: -1166253521
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EvilBoss_Waist
+      rect:
+        serializedVersion: 2
+        x: 1314
+        y: 761
+        width: 63
+        height: 97
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3ac0ed0fb4019584b9ada3703785378d
+      internalID: -603133912
       vertices: []
       indices: 
       edges: []
@@ -438,7 +460,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 
+    spriteID: a0f62f32c61aa8c419ec521c055ca31a
     internalID: 0
     vertices: []
     indices: 
@@ -448,19 +470,20 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      EvilBoss_0: -7690725773415600999
-      EvilBoss_1: 7796890814079374417
-      EvilBoss_10: -6618745798211332424
-      EvilBoss_11: -8172897087867834561
-      EvilBoss_12: 8165224833788100271
-      EvilBoss_2: -4795463628944887184
-      EvilBoss_3: -6073716012338668768
-      EvilBoss_4: 4362423308465721742
-      EvilBoss_5: -9075413738539707182
-      EvilBoss_6: 930389104202755218
-      EvilBoss_7: 151818552814530952
-      EvilBoss_8: -1321494241840877451
-      EvilBoss_9: -8930471069267114341
+      EvilBoss_Belly: -1377527424
+      EvilBoss_Chest: -2141380565
+      EvilBoss_Forearm_Left: -1503857028
+      EvilBoss_Forearm_Right: -1264163470
+      EvilBoss_Head: -363979454
+      EvilBoss_Hips: 388095285
+      EvilBoss_Horns: 439162494
+      EvilBoss_Shin_Left: -1121350638
+      EvilBoss_Shin_Right: 88939194
+      EvilBoss_Thigh_Left: -685545685
+      EvilBoss_Thigh_Right: 72693872
+      EvilBoss_UpperArm_Left: -1026752956
+      EvilBoss_UpperArm_Right: -1166253521
+      EvilBoss_Waist: -603133912
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

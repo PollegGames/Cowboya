@@ -41,6 +41,9 @@ public static class RobotAllegiance {
             return false;
 
         RobotHeartNew heart = robot.GetComponent<RobotHeartNew>();
+        if (heart == null && EvilBossRules.IsEvilBoss(robot))
+            return RobotAllySettings.Resolve(settings).IsHostileRole(RobotRole.Boss);
+
         return heart != null && RobotAllySettings.Resolve(settings).IsHostileRole(heart.Role);
     }
 }

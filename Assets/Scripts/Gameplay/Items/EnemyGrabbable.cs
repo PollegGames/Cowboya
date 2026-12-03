@@ -127,9 +127,13 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
 
     public bool CanBeGrabbed(Inventory inventory)
     {
-        _ = inventory;
-
         if (grabbed)
+        {
+            return false;
+        }
+
+        // A robot that grabs like the player (Evil Boss) must never catch itself.
+        if (inventory != null && inventory.transform.IsChildOf(transform))
         {
             return false;
         }
