@@ -90,6 +90,11 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
     [SerializeField] private GameObject securityGuardPrefab;
     [SerializeField] private GameObject securityReceptionPrefab;
     [SerializeField] private GameObject bossPrefab;
+    [SerializeField, Tooltip("Replaces the Boss when the player's morality is at or below the threshold. "
+        + "Empty = Resources/" + EvilBossRules.ResourcePath + ".")]
+    private GameObject evilBossPrefab;
+    [SerializeField, Tooltip("At or below this morality the Evil Boss appears instead of the Boss.")]
+    private float evilBossMoralityThreshold = EvilBossRules.DefaultMoralityThreshold;
 
     [Header("Hierarchy")]
     [SerializeField] private Transform enemiesParent;
@@ -112,6 +117,13 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
     private readonly Dictionary<RoomWaypoint, GameObject> receptionGuardByPost = new();
     private readonly List<GameObject> spawnedFollowers = new();
     private GameObject bossInstance;
+    private bool bossIsEvil;
+
+    /// <summary>True when the current boss is the Evil Boss.</summary>
+    public bool BossIsEvil => bossIsEvil && bossInstance != null;
+
+    /// <summary>Morality at or below which the Evil Boss replaces the Boss.</summary>
+    public float EvilBossMoralityThreshold => evilBossMoralityThreshold;
 
     public Transform DropContainer => dropContainer;
 
@@ -225,8 +237,14 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
 
     public void CreateBoss()
     {
-        var factory = new EnemyRobotFactory(3);
-        bossInstance = PoolGet(bossPrefab);
+        float morality = EvilBossRules.ResolveCurrentMorality();
+        GameObject selectedPrefab = SelectBossPrefab(morality);
+        bool useEvilBoss = selectedPrefab != null && selectedPrefab != bossPrefab;
+        if (EvilBossRules.ShouldReplaceBoss(morality, evilBossMoralityThreshold) && !useEvilBoss)
+            Debug.LogError("[EnemiesSpawner] Morality calls for the Evil Boss but no Evil Boss prefab was found.", this);
+
+        bossInstance = useEvilBoss ? CreateEvilBossInstance(selectedPrefab) : PoolGet(bossPrefab);
+        bossIsEvil = useEvilBoss && bossInstance != null;
 
         if (bossInstance == null)
         {
@@ -240,8 +258,22 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
         var state = bossInstance.GetComponent<RobotStateController>();
         if (state != null)
         {
-            state.Stats = factory.CreateRobot();
-            state.Stats.RobotName = "BOSS 1";
+            if (bossIsEvil)
+            {
+                state.Stats = new EvilBossRobotFactory().CreateRobot();
+            }
+            else
+            {
+                var factory = new EnemyRobotFactory(3);
+                state.Stats = factory.CreateRobot();
+                state.Stats.RobotName = "BOSS 1";
+            }
+        }
+
+        if (bossIsEvil)
+        {
+            bossInstance.name = EvilBossRules.RobotName;
+            Debug.Log($"[EnemiesSpawner] Morality {morality:0.##} <= {evilBossMoralityThreshold:0.##}: the Evil Boss replaces the Boss.", bossInstance);
         }
 
         RoomWaypoint end = FindEndRoomWaypoint();
@@ -624,6 +656,17 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
 
     private void HandleAllMachinesOff()
     {
+        // The Evil Boss has no Heart: it faints like the Boss when the factory goes dark.
+        if (BossIsEvil)
+        {
+            var evilState = bossInstance.GetComponent<RobotStateController>();
+            if (evilState != null && evilState.CurrentState == RobotState.Alive)
+            {
+                evilState.UpdateState(RobotState.Faint);
+                evilState.ApplyEnemyFaintPose();
+            }
+        }
+
         var hearts = FindObjectsByType<RobotHeartNew>(FindObjectsSortMode.None);
         foreach (var heart in hearts)
         {
@@ -797,6 +840,9 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
             var body = go.GetComponent<RobotBodyController>();
             if (body != null && body.BodyReference != null)
                 anchor = body.BodyReference;
+            var evilMovement = go.GetComponent<EvilBossMovementController>();
+            if (evilMovement != null && evilMovement.BodyReference != null)
+                anchor = evilMovement.BodyReference.transform;
 
             Vector3 badgeOffset = role == RobotRole.SecurityReception
                 ? new Vector3(0.55f, 0.3f, 0f)
@@ -816,6 +862,39 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
                     go);
             }
         }
+    }
+
+    /// <summary>
+    /// The boss prefab for this morality: the Evil Boss at or below the threshold (when one exists), else the Boss.
+    /// </summary>
+    public GameObject SelectBossPrefab(float morality)
+    {
+        if (EvilBossRules.ShouldReplaceBoss(morality, evilBossMoralityThreshold))
+        {
+            GameObject evil = ResolveEvilBossPrefab();
+            if (evil != null)
+                return evil;
+        }
+
+        return bossPrefab;
+    }
+
+    private GameObject ResolveEvilBossPrefab()
+    {
+        if (evilBossPrefab == null)
+            evilBossPrefab = Resources.Load<GameObject>(EvilBossRules.ResourcePath);
+        return evilBossPrefab;
+    }
+
+    /// <summary>
+    /// The Evil Boss runs on the player's rig with its own AI: it must not get the worker
+    /// Heart/Brain/Memory pipeline that <see cref="PoolGet"/> adds to the other robots.
+    /// </summary>
+    private GameObject CreateEvilBossInstance(GameObject prefab)
+    {
+        if (prefab == null)
+            return null;
+        return ObjectPool.Instance.Get(prefab, enemiesParent);
     }
 
     private static void EnsureNewPipelineComponents(GameObject go)

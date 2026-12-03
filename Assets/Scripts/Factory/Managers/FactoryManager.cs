@@ -251,7 +251,8 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
             return;
 
         var killedHeart = controller.GetComponent<RobotHeartNew>();
-        RegisterRobotKilled(killedHeart != null && killedHeart.Role == RobotRole.Boss);
+        RegisterRobotKilled((killedHeart != null && killedHeart.Role == RobotRole.Boss)
+            || EvilBossRules.IsEvilBoss(controller));
     }
 
     private void HandleRobotSaved(RobotStateController controller)

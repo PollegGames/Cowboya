@@ -10,7 +10,8 @@ public enum EnemyGrabResistanceType
     None = 1,
     SecurityGuard = 2,
     Follower = 3,
-    Boss = 4
+    Boss = 4,
+    EvilBoss = 5
 }
 
 /// <summary>
@@ -78,6 +79,10 @@ public static class EnemyGrabResistance
     public static readonly EnemyGrabResistanceProfile DefaultBoss =
         new EnemyGrabResistanceProfile(0.35f, 70f, 45f, 0f, 3f);
 
+    /// <summary>Evil Boss: at least as hard as the Boss, the hand pulls weaker and it pulls back harder.</summary>
+    public static readonly EnemyGrabResistanceProfile DefaultEvilBoss =
+        new EnemyGrabResistanceProfile(0.3f, 85f, 55f, 0f, 4f);
+
     /// <summary>
     /// Maps a robot role to the resistance type it uses when grabbed.
     /// </summary>
@@ -110,6 +115,8 @@ public static class EnemyGrabResistance
                 return DefaultFollower;
             case EnemyGrabResistanceType.Boss:
                 return DefaultBoss;
+            case EnemyGrabResistanceType.EvilBoss:
+                return DefaultEvilBoss;
             default:
                 return None;
         }
