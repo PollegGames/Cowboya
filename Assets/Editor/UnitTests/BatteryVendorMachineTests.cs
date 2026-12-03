@@ -254,15 +254,18 @@ public class BatteryVendorMachineTests {
         Assert.IsNotNull(body);
         Texture art = body.HasProperty("_BaseMap") ? body.GetTexture("_BaseMap") : body.GetTexture("_MainTex");
         Assert.AreEqual(BatteryMachinePrefabBaker.DrawingPath, AssetDatabase.GetAssetPath(art));
-        Assert.IsEmpty(prefab.GetComponentsInChildren<SpriteRenderer>(true), "No image other than the drawing.");
+        foreach (SpriteRenderer sprite in prefab.GetComponentsInChildren<SpriteRenderer>(true))
+            StringAssert.StartsWith(BatteryMachine.ShowcasePrefix, sprite.transform.parent.name, "Only the showcase batteries besides the drawing.");
+        Assert.IsNull(prefab.GetComponent<WarpMeshXYSkew>(), "Static like the rest machine.");
+        Assert.IsEmpty(prefab.GetComponentsInChildren<WarpSurfaceFollower>(true));
 
         Assert.AreEqual(4, machine.OfferCount);
         for (int i = 0; i < 4; i++)
             Assert.AreEqual($"Battery+{(i + 1) * 10}", machine.GetOffer(i).Prefab != null ? machine.GetOffer(i).Prefab.name : null);
 
         BatteryMachineButton[] buttons = prefab.GetComponentsInChildren<BatteryMachineButton>(true);
-        Assert.AreEqual(4, buttons.Length);
-        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, buttons.Select(b => b.OfferIndex).ToArray());
+        Assert.AreEqual(8, buttons.Length, "4 drawn buttons + 4 showcase batteries.");
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 0, 1, 2, 3 }, buttons.Select(b => b.OfferIndex).ToArray());
         foreach (BatteryMachineButton button in buttons) {
             Assert.AreSame(machine, button.Machine);
             Assert.IsNotNull(button.GetComponent<ToggleButton>());
@@ -273,11 +276,9 @@ public class BatteryVendorMachineTests {
             Assert.IsNotNull(button.FeedbackRenderer);
             Assert.IsFalse(button.FeedbackRenderer.enabled, "The button zones are invisible until pressed.");
             Assert.IsNull(button.FeedbackRenderer.sharedMaterial.mainTexture);
-            Assert.IsNotNull(button.GetComponent<WarpSurfaceFollower>(), "Glued to the warped drawing.");
         }
 
         Assert.IsNotNull(machine.Hatch);
-        Assert.IsNotNull(machine.Hatch.GetComponent<WarpSurfaceFollower>());
     }
 
     [Test]
@@ -298,6 +299,42 @@ public class BatteryVendorMachineTests {
     }
 
     [Test]
+    public void Prefab_ShowcaseShowsTheFourBatteriesInTheWindow() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BatteryMachinePrefabBaker.PrefabPath);
+        Assert.IsNotNull(prefab);
+        BatteryMachine machine = prefab.GetComponent<BatteryMachine>();
+        Transform button1 = prefab.transform.Find(BatteryMachine.ButtonPrefix + 1);
+        var heights = new float[4];
+        var positions = new Vector3[4];
+        for (int i = 0; i < 4; i++) {
+            Transform showcase = prefab.transform.Find(BatteryMachine.ShowcasePrefix + (i + 1));
+            Assert.IsNotNull(showcase, $"Showcase battery {i + 1}");
+            BatteryMachineButton buy = showcase.GetComponent<BatteryMachineButton>();
+            Assert.IsNotNull(buy, "Pressing the battery buys it.");
+            Assert.AreEqual(i, buy.OfferIndex);
+            Assert.IsNotNull(showcase.GetComponent<ToggleButton>());
+            Assert.IsNotNull(showcase.Find(BatteryMachine.GrabZoneName));
+
+            SpriteRenderer art = showcase.Find(BatteryMachine.ShowcaseArtName).GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(art);
+            Assert.IsTrue(art.enabled);
+            Assert.AreEqual(0, art.gameObject.layer, "Rendered by the game camera.");
+            SpriteRenderer source = machine.GetOffer(i).Prefab.GetComponentInChildren<SpriteRenderer>(true);
+            Assert.AreSame(source.sprite, art.sprite, "The user's Battery+N drawing.");
+            Assert.Less(art.transform.position.z, prefab.transform.position.z, "In front of the machine drawing.");
+            Assert.Less(art.transform.position.x, button1.position.x, "In the window, left of the buttons.");
+            Assert.Greater(art.transform.position.y, machine.Hatch.position.y, "Above the hatch.");
+            heights[i] = art.bounds.size.y;
+            positions[i] = showcase.position;
+        }
+
+        Assert.Less(positions[0].x, positions[1].x, "+10 left of +20");
+        Assert.Greater(positions[0].y, positions[2].y, "+10 above +30");
+        Assert.Less(positions[2].x, positions[3].x, "+30 left of +40");
+        Assert.LessOrEqual(heights[0], heights[3] + 0.0001f, "+10 not bigger than +40");
+    }
+
+    [Test]
     public void PlaceholderMaterials_AreGone() {
         Assert.IsFalse(AssetDatabase.IsValidFolder(BatteryMachinePrefabBaker.OldPlaceholderFolder));
     }
@@ -311,9 +348,8 @@ public class BatteryVendorMachineTests {
         Assert.AreEqual(1, machines.Length, "One battery machine in the rest room.");
         BatteryMachine machine = machines[0];
         Assert.AreEqual(0, machine.gameObject.layer, "Visible layer (Default).");
-        WarpMeshXYSkew warp = machine.GetComponent<WarpMeshXYSkew>();
-        Assert.IsNotNull(warp);
-        Assert.IsNotNull(warp.roomManager, "Warps with the room like the rest machine.");
+        Assert.IsNull(machine.GetComponent<WarpMeshXYSkew>(), "Static like the rest machine: stays next to it in game.");
+        Assert.AreEqual(8, machine.GetComponentsInChildren<BatteryMachineButton>(true).Length);
 
         foreach (string formerRoom in BatteryMachinePrefabBaker.FormerRoomPaths) {
             GameObject other = AssetDatabase.LoadAssetAtPath<GameObject>(formerRoom);

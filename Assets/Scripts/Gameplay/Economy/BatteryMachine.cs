@@ -57,8 +57,20 @@ public class BatteryMachine : MonoBehaviour {
     public static readonly Vector2 ButtonSize = new Vector2(0.0115f, 0.0270f);
     public static readonly Vector2 HatchCenter = new Vector2(0.5932f, 0.4494f);
     public static readonly Vector2 HatchSize = new Vector2(0.0302f, 0.0232f);
+    // The window left of the buttons (2 x 2 slots), same order: +10 top left ... +40 bottom right.
+    public static readonly Vector2[] ShowcaseCenters = {
+        new Vector2(0.5859f, 0.5079f),
+        new Vector2(0.5997f, 0.5079f),
+        new Vector2(0.5859f, 0.4786f),
+        new Vector2(0.5997f, 0.4786f),
+    };
+    public static readonly Vector2 ShowcaseSlotSize = new Vector2(0.0130f, 0.0270f);
 
     public const string ButtonPrefix = "BuyButton_";
+    public const string ShowcasePrefix = "Showcase_";
+    public const string ShowcaseArtName = "Art";
+    private const float ShowcaseFrontOffset = -0.05f; // In front of the machine drawing (toward the camera).
+    private const int ShowcaseSortingOrder = 5;
     public const string HatchName = "Hatch";
     public const string FeedbackName = "Feedback";
     public const string GrabZoneName = "GrabZone";
@@ -245,17 +257,19 @@ public class BatteryMachine : MonoBehaviour {
 
     // ---------- Layout on the drawing ----------
 
-    /// <summary>Places the buttons and the hatch on the drawing (Context menu or the prefab baker).</summary>
-    [ContextMenu("Build Buttons And Hatch")]
+    /// <summary>Places the buttons, the showcase batteries and the hatch on the drawing (Context menu or the prefab baker).</summary>
+    [ContextMenu("Build Buttons, Showcase And Hatch")]
     public void BuildLayout() {
         TryBuildLayout(logFailures: true);
     }
 
     /// <summary>
-    /// Creates or moves the four button zones and the hatch onto the drawing, measured as texture fractions and
-    /// mapped through the body mesh UVs (<see cref="MachineArtCanvas"/>), and glues them to the warped mesh.
-    /// Children keep a world-aligned rotation (the body mesh is rotated; 2D colliders stay in the XY plane).
-    /// Returns false when the body mesh, its material or the drawing area on its UVs is missing.
+    /// Creates or moves, on the drawing, the four button zones, the four showcase batteries (the offers' Battery+N
+    /// drawings in the left window, each also a button) and the hatch. Positions are measured as texture fractions
+    /// and mapped through the body mesh UVs (<see cref="MachineArtCanvas"/>). The machine does not warp (like the
+    /// rest machine next to it), so the parts keep these positions. Children keep a world-aligned rotation (the body
+    /// mesh is rotated; 2D colliders stay in the XY plane). Returns false when the body mesh, its material or the
+    /// drawing area on its UVs is missing.
     /// </summary>
     public bool TryBuildLayout(bool logFailures) {
         MachineArtCanvas canvas = MachineArtCanvas.FromBody(gameObject);
@@ -265,8 +279,14 @@ public class BatteryMachine : MonoBehaviour {
             return false;
         }
 
-        for (int i = 0; i < ButtonCenters.Length; i++)
-            BuildButton(canvas, i);
+        for (int i = 0; i < ButtonCenters.Length; i++) {
+            Transform button = BuildPressZone(canvas, ButtonPrefix + (i + 1), ButtonCenters[i], ButtonSize, i, FeedbackFrontOffset);
+            Unglue(button);
+        }
+
+        float showcaseScale = ShowcaseScale(canvas);
+        for (int i = 0; i < ShowcaseCenters.Length; i++)
+            BuildShowcase(canvas, i, showcaseScale);
 
         hatch = FindOrCreateChild(transform, HatchName);
         hatch.SetPositionAndRotation(canvas.Point(HatchCenter.x, HatchCenter.y, 0f), Quaternion.identity);
@@ -275,26 +295,96 @@ public class BatteryMachine : MonoBehaviour {
         hatchArea.isTrigger = true;
         hatchArea.enabled = false; // Size reference only: the battery is grabbed through its own collider.
         hatchArea.size = WorldSizeToLocal(hatch, canvas.Size(HatchCenter.x, HatchCenter.y, HatchSize.x, HatchSize.y));
-        canvas.Glue(hatch, HatchCenter);
+        Unglue(hatch);
         MarkDirty(hatchArea);
         MarkDirty(this);
         return true;
     }
 
-    private void BuildButton(MachineArtCanvas canvas, int index) {
-        Vector2 center = ButtonCenters[index];
-        Vector2 worldSize = canvas.Size(center.x, center.y, ButtonSize.x, ButtonSize.y);
+    /// <summary>
+    /// One world scale for the four showcase drawings: the biggest one fits its slot, the others keep their size
+    /// relative to it (smallest +10 to biggest +40).
+    /// </summary>
+    private float ShowcaseScale(MachineArtCanvas canvas) {
+        Vector2 slot = canvas.Size(ShowcaseCenters[0].x, ShowcaseCenters[0].y, ShowcaseSlotSize.x, ShowcaseSlotSize.y);
+        float maxWidth = 0f;
+        float maxHeight = 0f;
+        for (int i = 0; i < ShowcaseCenters.Length; i++) {
+            Sprite sprite = OfferSprite(i, out _);
+            if (sprite == null)
+                continue;
+            maxWidth = Mathf.Max(maxWidth, sprite.bounds.size.x);
+            maxHeight = Mathf.Max(maxHeight, sprite.bounds.size.y);
+        }
 
-        Transform button = FindOrCreateChild(transform, ButtonPrefix + (index + 1));
-        button.gameObject.layer = 0; // Hit by the hand's ToggleBox like the machine levers.
-        button.SetPositionAndRotation(canvas.Point(center.x, center.y, 0f), Quaternion.identity);
-        button.localScale = Vector3.one;
-        BoxCollider2D hit = GetOrAdd<BoxCollider2D>(button.gameObject);
+        if (maxWidth <= 0f || maxHeight <= 0f)
+            return 0f;
+        return Mathf.Min(slot.x / maxWidth, slot.y / maxHeight);
+    }
+
+    private void BuildShowcase(MachineArtCanvas canvas, int index, float scale) {
+        Sprite sprite = OfferSprite(index, out SpriteRenderer source);
+        string showcaseName = ShowcasePrefix + (index + 1);
+        if (sprite == null || scale <= 0f) {
+            Transform stale = transform.Find(showcaseName);
+            if (stale != null)
+                DestroyLayoutObject(stale.gameObject);
+            return;
+        }
+
+        Vector2 center = ShowcaseCenters[index];
+        Vector2 worldSize = (Vector2)sprite.bounds.size * scale;
+        Vector2 sizeFraction = new Vector2(
+            ShowcaseSlotSize.x * worldSize.x / Mathf.Max(0.0001f, canvas.Size(center.x, center.y, ShowcaseSlotSize.x, ShowcaseSlotSize.y).x),
+            ShowcaseSlotSize.y * worldSize.y / Mathf.Max(0.0001f, canvas.Size(center.x, center.y, ShowcaseSlotSize.x, ShowcaseSlotSize.y).y));
+        Transform zone = BuildPressZone(canvas, showcaseName, center, sizeFraction, index, ShowcaseFrontOffset - 0.01f);
+        Unglue(zone);
+
+        Transform art = FindOrCreateChild(zone, ShowcaseArtName);
+        art.gameObject.layer = 0; // Rendered by the game camera.
+        art.localPosition = new Vector3(0f, 0f, ShowcaseFrontOffset);
+        art.localRotation = Quaternion.identity;
+        art.localScale = Vector3.one;
+        Vector3 lossy = art.lossyScale;
+        art.localScale = new Vector3(scale / Mathf.Max(0.0001f, Mathf.Abs(lossy.x)), scale / Mathf.Max(0.0001f, Mathf.Abs(lossy.y)), 1f);
+        SpriteRenderer renderer = GetOrAdd<SpriteRenderer>(art.gameObject);
+        renderer.sprite = sprite;
+        if (source != null) {
+            renderer.sharedMaterial = source.sharedMaterial;
+            renderer.color = source.color;
+            renderer.sortingLayerID = source.sortingLayerID;
+        }
+        renderer.sortingOrder = Mathf.Max(ShowcaseSortingOrder, source != null ? source.sortingOrder + 1 : 0);
+        MarkDirty(renderer);
+    }
+
+    /// <summary>Sprite (and its renderer) of the offer's Battery+N prefab, or null.</summary>
+    private Sprite OfferSprite(int index, out SpriteRenderer source) {
+        source = null;
+        BatteryPickup prefab = GetOffer(index).Prefab;
+        if (prefab == null)
+            return null;
+        source = prefab.GetComponentInChildren<SpriteRenderer>(true);
+        return source != null ? source.sprite : null;
+    }
+
+    /// <summary>
+    /// A zone pressed by the hand (ToggleButton) or grabbed (GrabZone child, grab layer) that buys offer
+    /// <paramref name="index"/>, with a hidden feedback quad over it.
+    /// </summary>
+    private Transform BuildPressZone(MachineArtCanvas canvas, string zoneName, Vector2 center, Vector2 sizeFraction, int index, float feedbackOffset) {
+        Vector2 worldSize = canvas.Size(center.x, center.y, sizeFraction.x, sizeFraction.y);
+
+        Transform zone = FindOrCreateChild(transform, zoneName);
+        zone.gameObject.layer = 0; // Hit by the hand's ToggleBox like the machine levers.
+        zone.SetPositionAndRotation(canvas.Point(center.x, center.y, 0f), Quaternion.identity);
+        zone.localScale = Vector3.one;
+        BoxCollider2D hit = GetOrAdd<BoxCollider2D>(zone.gameObject);
         hit.isTrigger = true;
-        hit.size = WorldSizeToLocal(button, worldSize * ButtonHitScale);
-        GetOrAdd<ToggleButton>(button.gameObject);
+        hit.size = WorldSizeToLocal(zone, worldSize * ButtonHitScale);
+        GetOrAdd<ToggleButton>(zone.gameObject);
 
-        Transform grabZone = FindOrCreateChild(button, GrabZoneName);
+        Transform grabZone = FindOrCreateChild(zone, GrabZoneName);
         grabZone.gameObject.layer = GrabbableLayer;
         grabZone.localPosition = Vector3.zero;
         grabZone.localRotation = Quaternion.identity;
@@ -303,10 +393,12 @@ public class BatteryMachine : MonoBehaviour {
         grab.isTrigger = true;
         grab.size = hit.size;
 
-        Transform feedback = FindOrCreateChild(button, FeedbackName);
-        feedback.localPosition = new Vector3(0f, 0f, FeedbackFrontOffset);
+        Transform feedback = FindOrCreateChild(zone, FeedbackName);
+        feedback.localPosition = new Vector3(0f, 0f, feedbackOffset);
         feedback.localRotation = Quaternion.identity;
-        feedback.localScale = new Vector3(worldSize.x, worldSize.y, 1f);
+        feedback.localScale = Vector3.one;
+        Vector3 lossy = feedback.lossyScale;
+        feedback.localScale = new Vector3(worldSize.x / Mathf.Max(0.0001f, Mathf.Abs(lossy.x)), worldSize.y / Mathf.Max(0.0001f, Mathf.Abs(lossy.y)), 1f);
         GetOrAdd<MeshFilter>(feedback.gameObject);
         MeshRenderer feedbackRenderer = GetOrAdd<MeshRenderer>(feedback.gameObject);
         GetOrAdd<PlaceholderMeshShape>(feedback.gameObject);
@@ -315,13 +407,27 @@ public class BatteryMachine : MonoBehaviour {
         feedbackRenderer.receiveShadows = false;
         feedbackRenderer.enabled = false;
 
-        BatteryMachineButton buy = GetOrAdd<BatteryMachineButton>(button.gameObject);
+        BatteryMachineButton buy = GetOrAdd<BatteryMachineButton>(zone.gameObject);
         buy.Configure(this, index, feedbackRenderer);
-        canvas.Glue(button, center);
         MarkDirty(hit);
         MarkDirty(grab);
         MarkDirty(feedbackRenderer);
         MarkDirty(buy);
+        return zone;
+    }
+
+    /// <summary>Removes the warp follower of an earlier layout: the machine no longer warps.</summary>
+    private static void Unglue(Transform target) {
+        WarpSurfaceFollower follower = target.GetComponent<WarpSurfaceFollower>();
+        if (follower != null)
+            DestroyLayoutObject(follower);
+    }
+
+    private static void DestroyLayoutObject(UnityEngine.Object target) {
+        if (Application.isPlaying)
+            Destroy(target);
+        else
+            DestroyImmediate(target, true);
     }
 
     private static Vector2 WorldSizeToLocal(Transform target, Vector2 worldSize) {

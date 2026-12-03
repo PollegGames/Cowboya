@@ -8,14 +8,14 @@ using Object = UnityEngine.Object;
 /// <summary>
 /// Builds the battery vending machine around the user's drawing (Resources/Furnitures/BatteriesVendorMachine.png,
 /// 1920 x 1334 room canvas, same convention as WorkingMachineOn.png):
-/// - body: copy of the WorkingDesk body (warped room plane, WarpMeshXYSkew) with a copy of its material
+/// - body: copy of the WorkingDesk body (room plane, without its WarpMeshXYSkew: static like the rest machine) with a copy of its material
 ///   (same tiling/offset) showing the vending machine drawing;
 /// - <see cref="BatteryMachine"/> with the Battery+10..+40 prefabs, four invisible button zones on the drawn
-///   buttons 1-4 and the hatch (bottom left) where bought batteries appear;
+///   buttons 1-4, the four Battery+N drawings in its window (also buttons) and the hatch (bottom left) where bought batteries appear;
 /// - placed once in ROOM_resting (rest room), slid right until it covers neither the rest machine nor the
 ///   collector spawn; removed from the rooms of earlier bakes (ROOM_Furnace).
 /// Menu Cowboya/Economy/Bake Battery Machine, or batch mode: -executeMethod BatteryMachinePrefabBaker.Bake.
-/// Re-running rebuilds the prefab; the room instance is only added when missing.
+/// Re-running rebuilds the prefab and re-places the room instance.
 /// </summary>
 public static class BatteryMachinePrefabBaker {
     public const string PrefabPath = "Assets/Resources/Prefabs/Map/Basic/Machines/BatteryMachine.prefab";
@@ -108,9 +108,10 @@ public static class BatteryMachinePrefabBaker {
             }
 
             root.GetComponent<MeshRenderer>().sharedMaterial = bodyMaterial;
+            // Static like the rest machine next to it: a warped body would slide behind the rest arch in game.
             WarpMeshXYSkew warp = root.GetComponent<WarpMeshXYSkew>();
             if (warp != null)
-                warp.roomManager = null;
+                Object.DestroyImmediate(warp);
             RebuildProBuilderMesh(root);
 
             BatteryMachine machine = root.AddComponent<BatteryMachine>();
@@ -149,9 +150,10 @@ public static class BatteryMachinePrefabBaker {
         GameObject machinePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
         GameObject room = PrefabUtility.LoadPrefabContents(RoomPath);
         try {
-            if (room.GetComponentsInChildren<BatteryMachine>(true).Length > 0) {
-                Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] {RoomPath} already has the battery machine.");
-                return;
+            // Re-placed on every bake: drops the overrides of earlier layouts (warp component).
+            foreach (BatteryMachine existing in room.GetComponentsInChildren<BatteryMachine>(true)) {
+                GameObject instance = PrefabUtility.GetOutermostPrefabInstanceRoot(existing.gameObject);
+                Object.DestroyImmediate(instance != null ? instance : existing.gameObject);
             }
 
             Transform restMachine = FindPrefabInstance(room, "RestingDesk");
@@ -161,14 +163,6 @@ public static class BatteryMachinePrefabBaker {
             vendor.transform.localRotation = Quaternion.identity;
             vendor.transform.localPosition = RoomLocalPosition;
             vendor.transform.localScale = Vector3.one;
-
-            WarpMeshXYSkew restWarp = restMachine != null ? restMachine.GetComponentInChildren<WarpMeshXYSkew>(true) : null;
-            WarpMeshXYSkew vendorWarp = vendor.GetComponent<WarpMeshXYSkew>();
-            if (vendorWarp != null) {
-                vendorWarp.roomManager = restWarp != null && restWarp.roomManager != null
-                    ? restWarp.roomManager
-                    : room.GetComponentInChildren<RoomManager>(true);
-            }
 
             KeepClearOfOtherArt(room, vendor);
             PrefabUtility.SaveAsPrefabAsset(room, RoomPath);
