@@ -127,10 +127,63 @@ public class EvilBossTests {
         GameObject boss = LoadPrefab(EvilBossPrefabBuilder.BossPrefabPath);
         GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
 
-        Assert.Greater(evil.transform.localScale.y, boss.transform.localScale.y * 1.2f);
-        Assert.AreEqual(EvilBossPrefabBuilder.BossRootScale() * EvilBossPrefabBuilder.ScaleOverBoss,
-            evil.transform.localScale.y, 0.001f);
-        Assert.Greater(BodyHeight(evil), BodyHeight(boss) * 1.2f, "Grand et imposant");
+        float evilHeight = EvilBossBodyMetrics.ColliderHeight(evil);
+        float bossHeight = EvilBossBodyMetrics.ColliderHeight(boss);
+        Assert.Greater(evilHeight, bossHeight * 1.1f, "Grand et imposant");
+        Assert.Greater(EvilBossBodyMetrics.SpriteHeight(evil), bossHeight * 1.1f);
+    }
+
+    [Test]
+    public void EvilBoss_FitsUnderARoomCeilingWithMargin() {
+        GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
+        float drawnHeight = EvilBossBodyMetrics.SpriteHeight(evil);
+        float bodyHeight = EvilBossBodyMetrics.ColliderHeight(evil);
+
+        Assert.LessOrEqual(drawnHeight, EvilBossPrefabBuilder.MaxStandingHeight + 0.01f, "Drawn height");
+        Assert.LessOrEqual(bodyHeight, EvilBossPrefabBuilder.MaxStandingHeight + 0.01f, "Body height");
+        Assert.GreaterOrEqual(EvilBossPrefabBuilder.RoomHeight - Mathf.Max(drawnHeight, bodyHeight), 1f,
+            "At least one unit between the horns and the ceiling.");
+    }
+
+    [Test]
+    public void EvilBoss_EverySpriteStaysOnItsBone() {
+        GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
+        int checkedSprites = 0;
+        foreach (SpriteRenderer renderer in evil.GetComponentsInChildren<SpriteRenderer>(true)) {
+            if (!EvilBossBodyMetrics.IsBodySprite(renderer) || !renderer.name.StartsWith("EvilBoss_")) {
+                continue;
+            }
+
+            Transform bone = renderer.transform.parent;
+            Assert.IsTrue(bone.name.EndsWith("_Bone"), $"{renderer.name} rides {bone.name}, not a bone.");
+            Assert.IsNotNull(bone.GetComponent<Rigidbody2D>(), $"{renderer.name} must ride a physical puppet bone.");
+            var box = bone.GetComponent<BoxCollider2D>();
+            Assert.IsNotNull(box, bone.name);
+
+            Vector2 boneCenter = EvilBossBodyMetrics.BoxCenter(box, out float boneLength);
+            Vector2 spriteCenter = EvilBossBodyMetrics.SpriteCenter(renderer);
+            float allowed = renderer.sprite.name == EvilBossPrefabBuilder.HornsSprite ? boneLength : boneLength * 0.5f;
+            Assert.LessOrEqual(Vector2.Distance(spriteCenter, boneCenter), allowed,
+                $"{renderer.name} is {Vector2.Distance(spriteCenter, boneCenter):F2} from the centre of {bone.name} (length {boneLength:F2}).");
+            checkedSprites++;
+        }
+
+        Assert.AreEqual(14, checkedSprites);
+    }
+
+    [Test]
+    public void EvilBoss_StandsUpright() {
+        GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
+        float Center(string bone) {
+            Transform t = evil.GetComponentsInChildren<Transform>(true).First(x => x.name == bone && x.GetComponent<Rigidbody2D>() != null);
+            return EvilBossBodyMetrics.BoxCenter(t.GetComponent<BoxCollider2D>(), out _).y;
+        }
+
+        Assert.Greater(Center("Head_Bone"), Center("Body_Bone"));
+        Assert.Greater(Center("Body_Bone"), Center("Hips_Bone"));
+        Assert.Greater(Center("Hips_Bone"), Center("LUpLeg_Bone"));
+        Assert.Greater(Center("LUpLeg_Bone"), Center("LFoot_Bone"));
+        Assert.Greater(Center("RUpLeg_Bone"), Center("RFoot_Bone"));
     }
 
     // ---- Built like the player, driven by the AI ----
@@ -278,26 +331,6 @@ public class EvilBossTests {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
         Assert.IsNotNull(prefab, path);
         return prefab;
-    }
-
-    /// <summary>World height of the robot's solid body colliders (prefab rest pose).</summary>
-    private static float BodyHeight(GameObject robot) {
-        float min = float.MaxValue;
-        float max = float.MinValue;
-        foreach (BoxCollider2D box in robot.GetComponentsInChildren<BoxCollider2D>(true)) {
-            if (box.isTrigger || box.GetComponent<Rigidbody2D>() == null) {
-                continue;
-            }
-
-            for (int i = 0; i < 4; i++) {
-                Vector2 corner = box.offset + Vector2.Scale(box.size * 0.5f, new Vector2(i < 2 ? -1f : 1f, i % 2 == 0 ? -1f : 1f));
-                float y = box.transform.TransformPoint(corner).y;
-                min = Mathf.Min(min, y);
-                max = Mathf.Max(max, y);
-            }
-        }
-
-        return max - min;
     }
 
     private static void AssertAtLeastAsHard(EnemyGrabResistanceProfile evil, EnemyGrabResistanceProfile boss) {
