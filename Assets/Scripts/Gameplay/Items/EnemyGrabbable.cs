@@ -259,6 +259,18 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     }
 
     /// <summary>
+    /// True for the Boss and the Evil Boss: while held they keep colliding with whoever holds them,
+    /// so they cannot be walked through like the other robots.
+    /// </summary>
+    public bool StaysSolidWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType());
+
+    /// <summary>
+    /// True for the Boss and the Evil Boss: while held their puppet keeps driving the pose and
+    /// their rotation stays frozen, so they never go ragdoll.
+    /// </summary>
+    public bool KeepsPoseWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType());
+
+    /// <summary>
     /// Forces a resistance type (Auto = follow the robot role). Applies from the next grab.
     /// </summary>
     public void SetResistanceType(EnemyGrabResistanceType type)
@@ -370,7 +382,10 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
         PauseBehaviour(bodyController);
         PauseBehaviour(heart);
         PauseBehaviour(brain);
-        PausePuppetBinders();
+        if (!KeepsPoseWhenHeld)
+        {
+            PausePuppetBinders();
+        }
 
         if (extraBehavioursToPause == null)
         {
@@ -652,7 +667,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private void IgnoreHolderCollisions(Transform grabParent)
     {
         RestoreHolderCollisions();
-        if (!ignoreHolderCollisions || grabParent == null)
+        if (!ignoreHolderCollisions || grabParent == null || StaysSolidWhenHeld)
         {
             return;
         }
@@ -729,6 +744,10 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private void ReleaseFrozenRotations()
     {
         rotationFrozenBodies.Clear();
+        if (KeepsPoseWhenHeld)
+        {
+            return;
+        }
 
         Rigidbody2D[] bodies = GetComponentsInChildren<Rigidbody2D>(true);
         for (int i = 0; i < bodies.Length; i++)

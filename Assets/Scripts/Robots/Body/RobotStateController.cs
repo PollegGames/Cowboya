@@ -374,8 +374,26 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         bodyController?.StopMovement();
         collectorBody?.StopAllActuators();
         attackController?.StopAttacking();
+
+        // The Boss never goes ragdoll: it powers down standing, in its current pose.
+        if (KeepsPoseWhenFainting)
+            return;
+
         SetPuppetBindersEnabled(false);
         ReleaseRotationConstraints();
+    }
+
+    /// <summary>
+    /// True for the Boss: its faint keeps the puppet pose instead of going limp (no ragdoll).
+    /// The Evil Boss is not included: it faints like the player whose rig it uses.
+    /// </summary>
+    public bool KeepsPoseWhenFainting
+    {
+        get
+        {
+            var heart = GetComponent<RobotHeartNew>();
+            return heart != null && heart.Role == RobotRole.Boss;
+        }
     }
 
     private void RestoreEnemyAliveState()

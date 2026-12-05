@@ -599,16 +599,37 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
         spawnedWorkers.Add(go);
     }
 
+    /// <summary>
+    /// Creates a replacement Boss (the caller releases the old one). Despite the historical name it never
+    /// uses a random Work point (that put the Boss in the Worker room): it always stands in the end room.
+    /// </summary>
     public void SpawnBossAtRandom()
     {
-        var go = PoolGet(bossPrefab);
-        var pos = mapManager.GetRandomWorkPosition();
+        RoomWaypoint end = waypointService != null ? waypointService.GetEndPoint() : null;
+        if (end == null)
+        {
+            Debug.LogError("[EnemiesSpawner] Cannot respawn the boss: no end-room waypoint was found.", this);
+            return;
+        }
 
-        PositionForSpawn(go, pos);
-        InitializeRobot(go, RobotRole.Boss);
+        GameObject go = PoolGet(bossPrefab);
+        if (go == null)
+            return;
+
+        PositionForSpawn(go, ResolveBossSpawnPosition(end, go.transform.position));
+        InitializeRobot(go, RobotRole.Boss, end);
         Wake(go);
 
         bossInstance = go;
+        bossIsEvil = false;
+    }
+
+    /// <summary>
+    /// Where the Boss (re)spawns: always its end-room waypoint; the fallback is used only without one.
+    /// </summary>
+    public static Vector3 ResolveBossSpawnPosition(RoomWaypoint endPoint, Vector3 fallback)
+    {
+        return endPoint != null ? endPoint.WorldPos : fallback;
     }
 
     private GameObject PoolGet(GameObject prefab)
