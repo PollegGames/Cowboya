@@ -81,7 +81,7 @@ public static class GeneratedWorkerPopulation
     }
 }
 
-public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
+public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySpawner
 {
     [Header("Prefabs")]
     [SerializeField] private GameObject workerPrefab;
@@ -457,6 +457,31 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost
         InitializeRobot(guard, RobotRole.SecurityGuard, spawnPos);
         guard.SetActive(true);
         spawnedSecurityGuards.Add(guard);
+    }
+
+    /// <summary>
+    /// Spawns a Worker or Security Guard that comes back as an ally of the run (see <see cref="RobotAllyRunRestorer"/>).
+    /// </summary>
+    public GameObject SpawnAlly(RobotRole role, Vector3 position)
+    {
+        bool isGuard = role == RobotRole.SecurityGuard;
+        GameObject prefab = isGuard ? securityGuardPrefab : workerPrefab;
+        GameObject robot = PoolGet(prefab);
+        if (robot == null)
+            return null;
+
+        var state = robot.GetComponent<RobotStateController>();
+        if (state != null)
+        {
+            state.Stats = isGuard ? new EnemyRobotFactory(2).CreateRobot() : new WorkerRobotFactory().CreateRobot();
+            state.Stats.RobotName = isGuard ? "Ally Security Guard" : "Ally Worker";
+        }
+
+        robot.name = isGuard ? "Ally Security Guard" : "Ally Worker";
+        PositionForSpawn(robot, position);
+        InitializeRobot(robot, isGuard ? RobotRole.SecurityGuard : RobotRole.Worker);
+        Wake(robot);
+        return robot;
     }
 
     public void CreateAndSpawnFollowerGuard(RoomWaypoint spawnPos, FactoryAlarmStatus alarmStatus)

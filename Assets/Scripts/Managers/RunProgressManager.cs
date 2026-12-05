@@ -235,6 +235,9 @@ public class RunProgressManager : MonoBehaviour
     /// </summary>
     public void RestartCurrentLevel()
     {
+        // The level starts again with the allies it started with.
+        RobotAllyRunRoster.RevertToLevelStart();
+
         if (IsSandboxRun)
         {
             SceneController.instance.LoadScene(runNormalSceneName);

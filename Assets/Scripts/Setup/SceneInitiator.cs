@@ -83,6 +83,18 @@ public class SceneInitiator : GameInitiator
         {
             InitializeStaticPlayer();
         }
+
+        RestoreRunAllies();
+    }
+
+    /// <summary>Brings the allies of the run back beside the player at the start of this level.</summary>
+    private void RestoreRunAllies()
+    {
+        GameObject player = playerInitiator != null ? playerInitiator.playerInstance : null;
+        if (player == null)
+            return;
+
+        RobotAllyRunRestorer.Restore(enemiesSpawner as IAllySpawner, player.transform.position);
     }
 
     private void InitializeFactory()
