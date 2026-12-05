@@ -68,5 +68,4 @@ Liste seulement, rien n'est encore corrigé.
 
 ## Lot E — IA des robots
 33. **Rôle des Workers** : aller chercher des cubes (couleur ou blancs) et les amener au collecteur de cubes de la salle de départ. Au labo, ils ne font rien.
-34. **Rôle des Security** : aller éteindre les machines.
-35. **Ordre d'apparition** : d'abord les spawns (machines/points), ensuite les Security, enfin les Workers.
+34. **Rôle des Security** : aller éteindre les machines, dans cet ordre : d'abord les machines Spawn, ensuite les machines Security, enfin les machines Worker.
