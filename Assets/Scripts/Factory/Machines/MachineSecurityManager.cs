@@ -634,15 +634,35 @@ public class MachineSecurityManager : MonoBehaviour
         guard.Memory.AssignReactivationMachine(machine);
     }
 
-    /// <summary>Checks that a guard is not assigned to reactivate its own security post.</summary>
+    /// <summary>
+    /// Checks that a guard may be sent to reactivate <paramref name="targetMachine"/>: it is free
+    /// to do so (alive, not resting, see <see cref="MachineReactivationRules"/>) and the target
+    /// is not its own security post.
+    /// </summary>
     public bool CanGuardReactivate(RobotBrainNew guard, BaseMachine targetMachine)
     {
         if (targetMachine == null)
             return false;
         if (guard == null)
             return true;
+        if (!MachineReactivationRules.CanReactivate(guard))
+            return false;
 
         return !ReferenceEquals(FindSecurityMachineForGuard(guard), targetMachine);
+    }
+
+    /// <summary>
+    /// A guard gave up a reactivation it may not perform (it rests, died...): the machine goes
+    /// back to the pending queue and another guard is looked for.
+    /// </summary>
+    public void CancelReactivation(RobotBrainNew guard, BaseMachine machine, string reason)
+    {
+        if (guard != null && ReferenceEquals(activeReactivationGuard, guard))
+            RequeueActiveReactivationJob(reason);
+        else if (machine != null && !machine.IsOn)
+            QueuePendingOffMachine(machine, reason);
+
+        TryDispatchPendingOffMachine(reason);
     }
 
     private void RequeueActiveReactivationJob(string reason)
@@ -664,7 +684,10 @@ public class MachineSecurityManager : MonoBehaviour
             && assignedPost.IsOn
             && ReferenceEquals(assignedPost.CurrentGuard, guard)
             && guard.Memory != null
-            && guard.Memory.Snapshot.IsConnectedToMachine;
+            && guard.Memory.Snapshot.IsConnectedToMachine
+            // The post keeps its guard reference when the guard walks off on its own; being
+            // connected to a Rest machine is not being at the post.
+            && !MachineReactivationRules.IsResting(guard);
     }
 
     private static void PublishGuardDispatch(RobotBrainNew guard, object payload, bool isOn)

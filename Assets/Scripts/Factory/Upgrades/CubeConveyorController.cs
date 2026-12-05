@@ -11,8 +11,24 @@ public class CubeConveyorController : MonoBehaviour
 
     private CubePickup currentCube;
     private bool midpointActivated = false;
+    private bool isPaused;
 
     public event Action OnCubeProcessed;
+
+    /// <summary>True while a cube is on the belt (moving or parked).</summary>
+    public bool HasCube => currentCube != null;
+
+    /// <summary>True while the belt is stopped: its cube stays parked where it is.</summary>
+    public bool IsPaused => isPaused;
+
+    /// <summary>
+    /// Stops or restarts the belt. A stopped belt keeps its cube parked on it instead of
+    /// releasing it, so a stopped machine never drops loose cubes.
+    /// </summary>
+    public void SetPaused(bool paused)
+    {
+        isPaused = paused;
+    }
 
     /// <summary>
     /// Spawns a cube and begins moving it along the conveyor.
@@ -32,6 +48,7 @@ public class CubeConveyorController : MonoBehaviour
         if (currentCube == null)
             return;
 
+        isPaused = false;
         currentCube.OnGrabbed += HandleCubeGrabbed;
 
         var rb = currentCube.GetComponent<Rigidbody2D>();
@@ -43,7 +60,7 @@ public class CubeConveyorController : MonoBehaviour
 
     private void Update()
     {
-        if (currentCube == null)
+        if (currentCube == null || isPaused)
             return;
 
         var cubeTransform = currentCube.transform;

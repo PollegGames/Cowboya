@@ -524,6 +524,15 @@ public class RobotHeartNew : MonoBehaviour
         if (machine == null)
             return;
 
+        if (!machine.IsOn && brain != null && !MachineReactivationRules.CanReactivate(brain))
+        {
+            // A resting (or dead, held...) guard never switches a machine back on.
+            MachineReactivationRules.Abort(brain, machine, "heart_arrival_robot_not_allowed");
+            if (ReferenceEquals(CurrentTask, task))
+                CompleteCurrentTask();
+            return;
+        }
+
         if (!machine.IsOn)
             machine.PowerOn();
 

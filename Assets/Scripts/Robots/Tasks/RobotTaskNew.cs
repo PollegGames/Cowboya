@@ -370,6 +370,15 @@ public class RobotTaskNew : IRobotTaskNew
             return;
         }
 
+        RobotBrainNew robot = context.Heart != null ? context.Heart.GetComponent<RobotBrainNew>() : null;
+        if (robot != null && !MachineReactivationRules.CanReactivate(robot))
+        {
+            // A resting (or dead, held...) guard never switches a machine back on.
+            MachineReactivationRules.Abort(robot, machine, "task_robot_not_allowed");
+            Block(context);
+            return;
+        }
+
         machine.PowerOn();
 
         CompleteReactivateMachineTask(context, machine);

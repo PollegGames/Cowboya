@@ -7,16 +7,59 @@ public class WorkerSlot : MonoBehaviour
     [SerializeField] private RoomWaypoint machineWaypoint;
     [SerializeField] private bool logSlotDecisions = false;
     [SerializeField] private bool logIgnoredTasks = false;
+    [Tooltip("Seconds between two checks of the robots standing in the slot (one worker per slot).")]
+    [SerializeField, Min(0.05f)] private float occupancyCheckInterval = 0.25f;
 
     private readonly Dictionary<int, int> colliderPresenceCount = new Dictionary<int, int>();
+    private readonly Dictionary<int, RobotBrainNew> robotsInside = new Dictionary<int, RobotBrainNew>();
+    private readonly List<RobotBrainNew> robotsInsideBuffer = new List<RobotBrainNew>();
     private RoomWaypoint cachedMachineWaypoint;
     private string cachedMachineWaypointSource = "none";
     private float cachedMachineWaypointDistance = -1f;
     private Collider2D slotCollider;
+    private float nextOccupancyCheckTime;
 
     private void OnDisable()
     {
         colliderPresenceCount.Clear();
+        robotsInside.Clear();
+    }
+
+    private void Update()
+    {
+        if (robotsInside.Count == 0 || Time.time < nextOccupancyCheckTime)
+            return;
+
+        nextOccupancyCheckTime = Time.time + occupancyCheckInterval;
+        CheckRobotsInside();
+    }
+
+    /// <summary>
+    /// Enforces one worker per slot for every robot standing in it. A worker that reached the
+    /// slot (so its task became WorkAtMachine) without being the machine's worker is sent to
+    /// another machine; it is attached instead when the machine is free. Runs on a timer
+    /// because trigger stay callbacks stop while the robot's body sleeps.
+    /// </summary>
+    public void CheckRobotsInside()
+    {
+        robotsInsideBuffer.Clear();
+        robotsInsideBuffer.AddRange(robotsInside.Values);
+        foreach (RobotBrainNew brain in robotsInsideBuffer)
+        {
+            if (brain == null || !brain.gameObject.activeInHierarchy)
+                continue;
+
+            if (TrySendAwayUnassignedWorker(brain))
+                continue;
+
+            if (machine is FactoryMachine factoryMachine
+                && factoryMachine.IsOn
+                && factoryMachine.CurrentWorker == null
+                && IsUnassignedWorkerAtThisSlot(brain, out _))
+            {
+                TryAttachOrReplace(brain);
+            }
+        }
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
@@ -71,6 +114,9 @@ public class WorkerSlot : MonoBehaviour
     {
         var brain = collision.GetComponentInParent<RobotBrainNew>();
         if (brain == null || brain.Heart == null || brain.Heart.Role != RobotRole.Worker)
+            return;
+
+        if (TrySendAwayUnassignedWorker(brain))
             return;
 
         if (machine == null || !machine.IsOn || machine.IsOccupied)
@@ -187,6 +233,52 @@ public class WorkerSlot : MonoBehaviour
         return machine.TryAttachWorker(incoming, "enter_attach");
     }
 
+    /// <summary>
+    /// A worker standing in the slot with a work task for this machine, that the machine did not
+    /// attach. Reaching the work waypoint completes GoToMachine and connects the worker in Memory
+    /// even when the slot rejected it, so it would work next to the real one.
+    /// </summary>
+    private bool IsUnassignedWorkerAtThisSlot(RobotBrainNew brain, out RobotTask task)
+    {
+        task = null;
+        if (!(machine is FactoryMachine factoryMachine))
+            return false;
+        if (brain == null || brain.Heart == null || brain.Heart.Role != RobotRole.Worker || brain.Memory == null)
+            return false;
+        if (ReferenceEquals(factoryMachine.CurrentWorker, brain))
+            return false;
+
+        task = brain.Heart.CurrentTask;
+        return task != null
+            && task.Type == RobotTaskType.WorkAtMachine
+            && IsWorkAtMachineTaskTargetingThisMachine(task, brain);
+    }
+
+    /// <summary>
+    /// Sends away a worker that works here without owning the slot: the machine is off, or it
+    /// already has another worker (possibly away from the slot for a moment).
+    /// </summary>
+    private bool TrySendAwayUnassignedWorker(RobotBrainNew brain)
+    {
+        if (!IsUnassignedWorkerAtThisSlot(brain, out RobotTask task))
+            return false;
+
+        if (!machine.IsOn)
+        {
+            HandlePoweredOffMachineArrival(brain, task);
+            return true;
+        }
+
+        if (!(machine is FactoryMachine factoryMachine) || factoryMachine.CurrentWorker == null)
+            return false;
+
+        RobotEcosystemProbe.RecordSlotDecision(this, "WorkerSlot", "rejected_second_worker", brain, machine, task);
+        if (logSlotDecisions)
+            Debug.Log($"[WorkerSlot] {brain.name} sent away: {machine.name} already has {factoryMachine.CurrentWorker.name}", this);
+        HandleOccupiedWorkMachineArrival(brain);
+        return true;
+    }
+
     private void HandleOccupiedWorkMachineArrival(RobotBrainNew incoming)
     {
         if (incoming == null || incoming.Memory == null || machine == null)
@@ -244,6 +336,7 @@ public class WorkerSlot : MonoBehaviour
         }
 
         colliderPresenceCount[id] = 1;
+        robotsInside[id] = brain;
         return true;
     }
 
@@ -261,6 +354,7 @@ public class WorkerSlot : MonoBehaviour
         }
 
         colliderPresenceCount.Remove(id);
+        robotsInside.Remove(id);
         return true;
     }
 
