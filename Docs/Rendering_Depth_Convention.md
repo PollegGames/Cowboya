@@ -36,13 +36,24 @@ Règles :
    `MapPreview` (9), `Ground` (10) et `RewardTrigger` (14) ne sont pas dans son *culling mask* : un mesh posé dessus
    est invisible en jeu. C'était la cause du bac du collecteur de cubes invisible dans `ROOM_End` (salle du boss) :
    le prefab était sur `RewardTrigger`, seules `ROOM_Start` et `ROOM_CubeCollector` le surchargeaient en `Default`.
+6. Les **waypoints** (`RoomWaypoint`, points d'intérêt), les ancres du laboratoire et les points de spawn/repos du
+   Worker Collector sont à **0,35**, devant tout l'art des machines. Ils étaient à 0,1057 : les robots apparaissaient
+   derrière les machines et les toboggans de spawn (≈0,2), et les cubes de couleur du labo derrière le collecteur.
+7. Un objet tenu prend la profondeur de la main qui le tient (`CubePickup.OnGrab`) et la garde quand il est lâché.
+8. La trappe du collecteur de robots (`SpawnRobotCollector`, ≤ 0,005) est un décor de mur : toute machine est devant
+   (la machine Worker est passée de 0,003 à 0,03).
+9. Ce qui doit suivre le dessin déformé d'une salle (`WarpMeshXYSkew`) se colle au mesh qui porte la déformation :
+   `WarpSurfaceFollower` pour un point fixe (ex. la prise murale, collée au mur de la salle et non au corps de la
+   machine), `WarpSurfaceSampler` pour un point mobile (ex. le cube sur le tapis du garage). Un objet mobile n'est
+   jamais enfant d'un point `MoveWithPlayerPosition` : ce point saute à sa place de base quand le joueur quitte sa zone.
 
 ## Outils
 
 - `Cowboya > Rendering > Audit Room Depth` écrit `Logs/CI/room-depth-audit.txt` : profondeur, ordre, matériau de chaque
   renderer des salles, avec les drapeaux `COPLANAR` (sur le mur), `BEHIND` (derrière le mur) et `PAIR` (deux meshes
   opaques sur le même plan qui se recouvrent).
-- `RenderDepthConventionTests` (Edit Mode) protège les règles 1 et 3 et les cas corrigés.
+- `RenderDepthConventionTests` (Edit Mode) protège les règles 1 et 3 et les cas corrigés ;
+  `DisplayDepthFixesTests` protège les règles 6 à 9 (lot 1 de `Docs/A_Corriger.md`).
 
 ## Points encore ouverts (relevés par l'audit, non modifiés)
 
@@ -50,4 +61,5 @@ Règles :
   `UpgradeStatsMachine`/`Tube`/`Head` (la tête gère sa profondeur en jeu), lumières gauche/droite des lifts.
   Les zones opaques ne se recouvrent peut-être pas réellement : à vérifier à l'œil avant de les décaler.
 - `GarageCubeConveyorController` crée ses cubes à Z monde -0,01, donc derrière le fond du garage (0,02). Le panneau
-  du garage (porte) doit rester devant les cubes : à régler avec l'art (entre le fond et le panneau).
+  du garage (porte) doit rester devant les cubes : à régler avec l'art (entre le fond et le panneau). Un cube que
+  le joueur prend sur ce tapis passe maintenant à la profondeur de sa main (règle 7).

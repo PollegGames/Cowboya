@@ -158,6 +158,7 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
 
         pendingDetachParent = null;
         transform.SetParent(grabParent, true);
+        TakeHolderDepth(grabParent);
         SetFollowTarget(grabParent);
         ApplySortingOrder(heldSortingOrder);
 
@@ -187,6 +188,17 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
         rb.interpolation = RigidbodyInterpolation2D.None;
         transform.localPosition = Vector3.zero;
         rb.position = transform.position;
+    }
+
+    /// <summary>
+    /// A held cube is an actor: it takes the depth (world Z) of the hand holding it, so it is drawn in front of
+    /// the machines like its holder, wherever it was picked up (a conveyor cube spawns close to the wall).
+    /// See Docs/Rendering_Depth_Convention.md.
+    /// </summary>
+    private void TakeHolderDepth(Transform holder) {
+        Vector3 position = transform.position;
+        position.z = holder.position.z;
+        transform.position = position;
     }
 
     private void RestoreDynamicAttachment() {
