@@ -51,7 +51,7 @@ public sealed class FactoryMachine : BaseMachine
     private void OnDisable()
     {
         UnsubscribeAlarmEvents();
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
     }
 
     private void OnDestroy()
@@ -67,7 +67,7 @@ public sealed class FactoryMachine : BaseMachine
         base.PowerOn();
         ApplyMaterial();
 
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     public override void PowerOff()
@@ -90,7 +90,7 @@ public sealed class FactoryMachine : BaseMachine
         ApplyMaterial();
 
         ResetWorkerTracking();
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public sealed class FactoryMachine : BaseMachine
         TrackWorker(newWorker);
         base.AttachRobot(robot);
 
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     public override void ReleaseRobot()
@@ -121,7 +121,7 @@ public sealed class FactoryMachine : BaseMachine
         UnsubscribeFromWorkerState();
         base.ReleaseRobot();
         ResetWorkerTracking();
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
     }
 
     public void ReleaseWorker(RobotBrainNew worker)
@@ -185,7 +185,7 @@ public sealed class FactoryMachine : BaseMachine
             return false;
 
         workerInSlot = false;
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
         Debug.Log($"[FactoryMachine] Paused machine={name} worker={worker.name} reason=worker_left_slot", this);
         OnWorkerSlotPresenceChanged?.Invoke(this, false);
         return true;
@@ -202,7 +202,7 @@ public sealed class FactoryMachine : BaseMachine
         workerInSlot = true;
         Debug.Log($"[FactoryMachine] Resumed machine={name} worker={worker.name} reason=worker_returned_to_slot", this);
         OnWorkerSlotPresenceChanged?.Invoke(this, true);
-        TryScheduleSpawn();
+        RefreshProduction();
         return true;
     }
 
@@ -291,12 +291,12 @@ public sealed class FactoryMachine : BaseMachine
     private void HandlePoweredOn(BaseMachine _)
     {
         ApplyMaterial();
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     private void HandlePoweredOff(BaseMachine _)
     {
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
         ResetWorkerTracking();
     }
 
@@ -304,32 +304,32 @@ public sealed class FactoryMachine : BaseMachine
     {
         if (!isOn)
         {
-            StopConveyorAndCancelSpawn();
+            HaltConveyor();
             return;
         }
 
         if (state == AlarmState.Wanted)
-            TryScheduleSpawn();
+            RefreshProduction();
         else
-            StopConveyorAndCancelSpawn();
+            HaltConveyor();
     }
 
     private void HandleRobotAssigned(BaseMachine m)
     {
         if (!ReferenceEquals(m, this)) return;
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     private void HandleRobotFreed(BaseMachine m)
     {
         if (!ReferenceEquals(m, this)) return;
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
     }
 
     private void HandleCubeProcessed()
     {
         cubeActive = false;
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     private void TryScheduleSpawn()
@@ -355,22 +355,49 @@ public sealed class FactoryMachine : BaseMachine
 
     private bool CanSpawnNow()
     {
+        return CanRun() && !cubeActive;
+    }
+
+    /// <summary>True while the machine is allowed to produce: on, with its living worker in the slot.</summary>
+    private bool CanRun()
+    {
         if (!isOn) return false;
         if (!isOccupied) return false;
         if (!workerInSlot) return false;
         if (cubeConveyorController == null) return false;
-        if (cubeActive) return false;
         if (!HasAliveWorker()) return false;
         return true;
     }
 
+    /// <summary>
+    /// Starts or resumes production when the machine may run, otherwise stops the belt.
+    /// A cube parked on the belt resumes its course instead of a new one being spawned.
+    /// </summary>
+    private void RefreshProduction()
+    {
+        if (!CanRun())
+        {
+            HaltConveyor();
+            return;
+        }
+
+        cubeConveyorController.SetPaused(false);
+        cubeActive = cubeConveyorController.HasCube;
+        TryScheduleSpawn();
+    }
+
     private void CancelSpawn() => CancelInvoke(SpawnMethodName);
 
-    private void StopConveyorAndCancelSpawn()
+    /// <summary>
+    /// Stops production: cancels any pending spawn and parks the cube on the belt.
+    /// The cube is never released as a loose physics cube (it used to fall off the belt at
+    /// every stop, so a switched-off or paused machine left cubes on the floor).
+    /// </summary>
+    private void HaltConveyor()
     {
-        cubeConveyorController?.DetachCube();
         CancelSpawn();
-        cubeActive = false;
+        if (cubeConveyorController != null)
+            cubeConveyorController.SetPaused(true);
     }
 
     private bool HasAliveWorker()
@@ -395,7 +422,7 @@ public sealed class FactoryMachine : BaseMachine
 
         TrackWorker(incoming);
         base.AttachRobot(incoming.gameObject);
-        TryScheduleSpawn();
+        RefreshProduction();
     }
 
     private void ResetWorkerTracking()
@@ -429,7 +456,7 @@ public sealed class FactoryMachine : BaseMachine
         if (newState != RobotState.Dead)
             return;
 
-        StopConveyorAndCancelSpawn();
+        HaltConveyor();
         ResetWorkerTracking();
 
         // Frees the slot and notifies listeners.

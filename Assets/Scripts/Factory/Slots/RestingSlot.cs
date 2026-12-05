@@ -7,14 +7,86 @@ public class RestingSlot : MonoBehaviour
     [SerializeField] private bool logSlotDecisions = true;
 
     private readonly Dictionary<int, int> colliderPresenceCount = new Dictionary<int, int>();
+    private readonly Dictionary<int, RobotBrainNew> robotsInside = new Dictionary<int, RobotBrainNew>();
+    private readonly List<RobotBrainNew> robotsInsideBuffer = new List<RobotBrainNew>();
+    private BaseMachine subscribedMachine;
+
+    private void OnEnable()
+    {
+        EnsureMachineSubscription();
+    }
 
     private void OnDisable()
     {
+        UnsubscribeMachine();
         colliderPresenceCount.Clear();
+        robotsInside.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        UnsubscribeMachine();
+    }
+
+    /// <summary>
+    /// The machine was switched off (cable unplugged...): every robot resting or queued at it
+    /// leaves. The machine itself releases only its attached robot; the robots waiting in the
+    /// slot for their turn were never told and stayed there.
+    /// </summary>
+    public void SendAwayRobotsInside()
+    {
+        if (machine == null)
+            return;
+
+        RobotBrainNew attached = ResolveCurrentRobot();
+        robotsInsideBuffer.Clear();
+        robotsInsideBuffer.AddRange(robotsInside.Values);
+        foreach (RobotBrainNew brain in robotsInsideBuffer)
+        {
+            if (brain == null || ReferenceEquals(brain, attached))
+                continue;
+            if (brain.Heart == null || !CanUseRestSlot(brain.Heart))
+                continue;
+            if (!IsIncomingRobotTargetingThisSlot(brain))
+                continue;
+
+            RobotEcosystemProbe.RecordSlotDecision(this, "RestingSlot", "sent_away_machine_off", brain, machine, brain.Heart.CurrentTask);
+            HandlePoweredOffMachineArrival(brain, brain.Heart.CurrentTask);
+        }
+    }
+
+    private void HandleMachinePoweredOff(BaseMachine poweredOffMachine)
+    {
+        if (!ReferenceEquals(poweredOffMachine, machine))
+            return;
+
+        SendAwayRobotsInside();
+    }
+
+    private void EnsureMachineSubscription()
+    {
+        if (ReferenceEquals(subscribedMachine, machine))
+            return;
+
+        UnsubscribeMachine();
+        if (machine == null)
+            return;
+
+        machine.OnPoweredOff += HandleMachinePoweredOff;
+        subscribedMachine = machine;
+    }
+
+    private void UnsubscribeMachine()
+    {
+        if (subscribedMachine != null)
+            subscribedMachine.OnPoweredOff -= HandleMachinePoweredOff;
+        subscribedMachine = null;
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        EnsureMachineSubscription();
+
         var brain = collision.GetComponentInParent<RobotBrainNew>();
         if (brain == null)
             return;
@@ -150,6 +222,7 @@ public class RestingSlot : MonoBehaviour
         }
 
         colliderPresenceCount[id] = 1;
+        robotsInside[id] = brain;
         return true;
     }
 
@@ -167,6 +240,7 @@ public class RestingSlot : MonoBehaviour
         }
 
         colliderPresenceCount.Remove(id);
+        robotsInside.Remove(id);
         return true;
     }
 

@@ -44,6 +44,14 @@ public class MachineReactivationTrigger : MonoBehaviour
         if (requireMatchingReactivateTask && !IsMatchingReactivateTask(brain))
             return;
 
+        // A guard that rests (or is dead, held...) never switches a machine back on.
+        if (brain != null && brain.IsSecurityGuard && !MachineReactivationRules.CanReactivate(brain))
+        {
+            if (IsMatchingReactivateTask(brain))
+                MachineReactivationRules.Abort(brain, machine, "reactivation_trigger_robot_not_allowed");
+            return;
+        }
+
         machine.PowerOn();
 
         if (completeReactivateTask && brain != null && brain.IsSecurityGuard)
