@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// - body: copy of the WorkingDesk body (room plane, without its WarpMeshXYSkew: static like the rest machine) with a copy of its material
 ///   (same tiling/offset) showing the vending machine drawing;
 /// - <see cref="BatteryMachine"/> with the Battery+10..+40 prefabs, four invisible button zones on the drawn
-///   buttons 1-4, the four Battery+N drawings in its window (also buttons) and the hatch (bottom left) where bought batteries appear;
+///   buttons 1-4, the four Battery+N drawings in its window (decoration only) and the hatch (bottom left) where bought batteries appear;
 /// - placed once in ROOM_resting (rest room), slid right until it covers neither the rest machine nor the
 ///   collector spawn; removed from the rooms of earlier bakes (ROOM_Furnace).
 /// Menu Cowboya/Economy/Bake Battery Machine, or batch mode: -executeMethod BatteryMachinePrefabBaker.Bake.
@@ -83,6 +83,24 @@ public static class BatteryMachinePrefabBaker {
         DeleteOldPlaceholders();
         AssetDatabase.SaveAssets();
         Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Battery machine baked.");
+    }
+
+    /// <summary>
+    /// Rebuilds only the prefab, without re-placing it in ROOM_resting (the room instance follows the prefab).
+    /// Batch mode: -executeMethod BatteryMachinePrefabBaker.BakePrefabOnly.
+    /// </summary>
+    [MenuItem("Cowboya/Economy/Bake Battery Machine (Prefab Only)")]
+    public static void BakePrefabOnly() {
+        if (EditorApplication.isPlaying) {
+            Debug.LogWarning($"[{nameof(BatteryMachinePrefabBaker)}] Stop Play mode first.");
+            return;
+        }
+
+        if (!BakePrefab())
+            return;
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[{nameof(BatteryMachinePrefabBaker)}] Battery machine prefab baked.");
     }
 
     private static bool BakePrefab() {

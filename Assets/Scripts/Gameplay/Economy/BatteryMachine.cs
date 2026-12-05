@@ -257,7 +257,7 @@ public class BatteryMachine : MonoBehaviour {
 
     // ---------- Layout on the drawing ----------
 
-    /// <summary>Places the buttons, the showcase batteries and the hatch on the drawing (Context menu or the prefab baker).</summary>
+    /// <summary>Places the buttons, the decorative showcase batteries and the hatch on the drawing (Context menu or the prefab baker).</summary>
     [ContextMenu("Build Buttons, Showcase And Hatch")]
     public void BuildLayout() {
         TryBuildLayout(logFailures: true);
@@ -265,7 +265,7 @@ public class BatteryMachine : MonoBehaviour {
 
     /// <summary>
     /// Creates or moves, on the drawing, the four button zones, the four showcase batteries (the offers' Battery+N
-    /// drawings in the left window, each also a button) and the hatch. Positions are measured as texture fractions
+    /// drawings in the left window, decoration only: neither pressable nor grabbable) and the hatch. Positions are measured as texture fractions
     /// and mapped through the body mesh UVs (<see cref="MachineArtCanvas"/>). The machine does not warp (like the
     /// rest machine next to it), so the parts keep these positions. Children keep a world-aligned rotation (the body
     /// mesh is rotated; 2D colliders stay in the XY plane). Returns false when the body mesh, its material or the
@@ -332,12 +332,16 @@ public class BatteryMachine : MonoBehaviour {
             return;
         }
 
+        // Decoration only: no collider, press zone, grab zone or feedback quad, so a grab near the window never
+        // lights the batteries (only the drawn buttons 1-4 flash). An interactive showcase of an earlier layout is rebuilt.
+        Transform existing = transform.Find(showcaseName);
+        if (existing != null && !IsDecorativeShowcase(existing))
+            DestroyLayoutObject(existing.gameObject);
         Vector2 center = ShowcaseCenters[index];
-        Vector2 worldSize = (Vector2)sprite.bounds.size * scale;
-        Vector2 sizeFraction = new Vector2(
-            ShowcaseSlotSize.x * worldSize.x / Mathf.Max(0.0001f, canvas.Size(center.x, center.y, ShowcaseSlotSize.x, ShowcaseSlotSize.y).x),
-            ShowcaseSlotSize.y * worldSize.y / Mathf.Max(0.0001f, canvas.Size(center.x, center.y, ShowcaseSlotSize.x, ShowcaseSlotSize.y).y));
-        Transform zone = BuildPressZone(canvas, showcaseName, center, sizeFraction, index, ShowcaseFrontOffset - 0.01f);
+        Transform zone = FindOrCreateChild(transform, showcaseName);
+        zone.gameObject.layer = 0;
+        zone.SetPositionAndRotation(canvas.Point(center.x, center.y, 0f), Quaternion.identity);
+        zone.localScale = Vector3.one;
         Unglue(zone);
 
         Transform art = FindOrCreateChild(zone, ShowcaseArtName);
@@ -356,6 +360,26 @@ public class BatteryMachine : MonoBehaviour {
         }
         renderer.sortingOrder = Mathf.Max(ShowcaseSortingOrder, source != null ? source.sortingOrder + 1 : 0);
         MarkDirty(renderer);
+    }
+
+    /// <summary>
+    /// True when <paramref name="showcase"/> only holds its battery drawing: no collider, no grab target, no button
+    /// and no renderer other than the Art sprite.
+    /// </summary>
+    public static bool IsDecorativeShowcase(Transform showcase) {
+        if (showcase == null)
+            return false;
+        if (showcase.GetComponentsInChildren<Collider2D>(true).Length > 0
+            || showcase.GetComponentsInChildren<Collider>(true).Length > 0
+            || showcase.GetComponentsInChildren<ToggleButton>(true).Length > 0
+            || showcase.GetComponentsInChildren<IGrabbable>(true).Length > 0)
+            return false;
+        foreach (Renderer renderer in showcase.GetComponentsInChildren<Renderer>(true)) {
+            if (!(renderer is SpriteRenderer) || renderer.transform.parent != showcase || renderer.name != ShowcaseArtName)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>Sprite (and its renderer) of the offer's Battery+N prefab, or null.</summary>
