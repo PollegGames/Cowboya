@@ -3,9 +3,9 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// Lot 7 (A_Corriger #20): the factory alarm must come back to normal on every
-/// new level and must not be re-triggered by state carried over from the
-/// previous level, while still escalating normally inside the level.
+/// Lot 7 (A_Corriger #20): the factory alarm comes back to normal on every new
+/// level and still escalates normally inside the level. A run-wide morality of
+/// -10 or less is the only carried-over state allowed to raise it (on camera sight).
 /// </summary>
 public class LevelAlarmResetTests {
     private FactoryAlarmStatus alarmStatus;
@@ -45,10 +45,10 @@ public class LevelAlarmResetTests {
     }
 
     [Test]
-    public void NewLevel_PlayerWithLowRunMorality_PassingCamera_KeepsAlarmNormal() {
+    public void NewLevel_PlayerAboveMoralityThreshold_PassingCamera_KeepsAlarmNormal() {
         // Previous level: the player killed robots and the alarm went off.
         alarmStatus.CurrentAlarmState = AlarmState.Wanted;
-        playerController.Stats.Morality = -10f; // run-wide morality survives the level change
+        playerController.Stats.Morality = -9f;
 
         StartNewLevel();
         Assert.AreEqual(AlarmState.Normal, alarmStatus.CurrentAlarmState);
@@ -56,7 +56,22 @@ public class LevelAlarmResetTests {
         PlayerEntersCameraZone();
 
         Assert.AreEqual(AlarmState.Normal, alarmStatus.CurrentAlarmState,
-            "A camera must not re-trigger the alarm on a new level only because of the run morality.");
+            "The alarm of the previous level must not come back on a new level.");
+    }
+
+    [Test]
+    public void NewLevel_PlayerAtMoralityThreshold_PassingCamera_TriggersAlarm() {
+        // Design: run-wide morality <= -10 makes every camera raise the alarm on sight,
+        // even on a fresh level where the alarm started back at Normal.
+        alarmStatus.CurrentAlarmState = AlarmState.Wanted;
+        playerController.Stats.Morality = -10f;
+
+        StartNewLevel();
+        Assert.AreEqual(AlarmState.Normal, alarmStatus.CurrentAlarmState);
+
+        PlayerEntersCameraZone();
+
+        Assert.AreEqual(AlarmState.Wanted, alarmStatus.CurrentAlarmState);
     }
 
     [Test]

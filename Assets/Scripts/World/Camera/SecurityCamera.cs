@@ -107,11 +107,24 @@ public class SecurityCamera : MonoBehaviour
         {
             targetToFollow = player;
             isFollowing = true;
+            float morality = 0f;
+            var playerInstance = roomManager.FactoryManager != null
+                ? roomManager.FactoryManager.playerInstance
+                : null;
+            var controller = playerInstance != null
+                ? playerInstance.GetComponent<RobotStateController>()
+                : null;
+            if (controller != null && controller.Stats != null)
+                morality = controller.Stats.Morality;
 
-            // Seeing the player is not a threat by itself. Run-wide morality is
-            // carried from level to level, so it must not raise the alarm here:
-            // every new level starts at AlarmState.Normal (A_Corriger #20).
-            // Kills and attacked robots still escalate the alarm in the level.
+            if (morality <= -10f)
+            {
+                roomManager.RaiseRoomThreat(
+                    AlarmState.Wanted,
+                    RoomThreatSource.SecurityCamera,
+                    player.position);
+            }
+
             Vector2 playerPos = player.transform.position;
             roomManager.UpdateLastKnownPlayerPosition(playerPos);
         }
