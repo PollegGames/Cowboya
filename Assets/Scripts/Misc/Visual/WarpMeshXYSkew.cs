@@ -27,6 +27,22 @@ public class WarpMeshXYSkew : MonoBehaviour
     [Header("Room & Player References")]
     public RoomManager roomManager;            // Assign in Inspector
 
+    /// <summary>
+    /// Local vertices of the mesh as authored (undeformed), whether or not the warp has started.
+    /// Null when there is no mesh.
+    /// </summary>
+    public Vector3[] RestVertices
+    {
+        get
+        {
+            if (originalVerts != null)
+                return originalVerts;
+
+            MeshFilter meshFilter = GetComponent<MeshFilter>();
+            return meshFilter != null && meshFilter.sharedMesh != null ? meshFilter.sharedMesh.vertices : null;
+        }
+    }
+
     private void Awake()
     {
         if (roomManager == null)

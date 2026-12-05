@@ -267,7 +267,7 @@ public sealed class MachinePowerCable : MonoBehaviour {
 
         socketPoint = CreateChild(transform, SocketName);
         socketPoint.position = restSocket;
-        canvas.Glue(socketPoint, PixelToFraction(SocketCenterPixel + delta));
+        GlueSocketToWall(canvas, PixelToFraction(SocketCenterPixel + delta));
 
         if (!BuildSocketArt(canvas, delta))
             return false;
@@ -281,6 +281,30 @@ public sealed class MachinePowerCable : MonoBehaviour {
         built = true;
         RefreshVisual();
         return true;
+    }
+
+    /// <summary>
+    /// The socket is on the wall: it follows the warp of the room the machine stands in. The machine body is
+    /// usually not warped itself, so gluing the socket to it left the socket in place while the wall moved.
+    /// Falls back to the machine drawing when the machine is not in a warped room.
+    /// </summary>
+    private void GlueSocketToWall(MachineArtCanvas canvas, Vector2 socketFraction) {
+        MeshFilter wall = WarpSurfaceBinding.FindOwnerSurface(transform);
+        if (wall != null && wall != canvas.Surface) {
+            WarpSurfaceFollower follower = socketPoint.gameObject.AddComponent<WarpSurfaceFollower>();
+            if (WarpSurfaceBinding.TryBindToRest(follower, wall))
+                return;
+        }
+
+        canvas.Glue(socketPoint, socketFraction); // Reuses the follower added above, if any.
+    }
+
+    /// <summary>Surface the socket follows (the room wall, or the machine drawing outside a warped room).</summary>
+    public MeshFilter SocketSurface {
+        get {
+            WarpSurfaceFollower follower = socketPoint != null ? socketPoint.GetComponent<WarpSurfaceFollower>() : null;
+            return follower != null ? follower.Surface : null;
+        }
     }
 
     private static bool TryMap(MachineArtCanvas canvas, Vector2 pixel, float depth, out Vector3 world) {

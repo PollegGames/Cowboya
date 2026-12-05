@@ -89,6 +89,50 @@ public static class WarpSurfaceBinding {
     }
 
     /// <summary>
+    /// The warped surface of the room the target belongs to: the closest ancestor (the target included) that
+    /// carries a <see cref="WarpMeshXYSkew"/> itself. Unlike <see cref="FindSurface"/>, machine parts drawn over
+    /// the wall (a spawn background, a door) are never picked. Null when no ancestor is warped.
+    /// </summary>
+    public static MeshFilter FindOwnerSurface(Transform target) {
+        for (Transform level = target; level != null; level = level.parent) {
+            if (level.GetComponent<WarpMeshXYSkew>() != null) {
+                MeshFilter filter = level.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null) {
+                    return filter;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Binds the follower to the surface at the follower's current position, using the surface's undeformed
+    /// vertices (<see cref="WarpMeshXYSkew.RestVertices"/>), so it also works in Play mode once the warp runs.
+    /// The object must be at its rest place (where it sits on the undeformed surface) when this is called.
+    /// </summary>
+    public static bool TryBindToRest(WarpSurfaceFollower follower, MeshFilter surface) {
+        if (follower == null || surface == null || surface.sharedMesh == null) {
+            return false;
+        }
+
+        WarpMeshXYSkew warp = surface.GetComponent<WarpMeshXYSkew>();
+        Vector3[] rest = warp != null ? warp.RestVertices : surface.sharedMesh.vertices;
+        if (rest == null) {
+            return false;
+        }
+
+        Vector3 local = surface.transform.InverseTransformPoint(follower.transform.position);
+        if (!TryLocate(rest, surface.sharedMesh.triangles, new Vector2(local.x, local.z),
+                out int a, out int b, out int c, out Vector3 weights)) {
+            return false;
+        }
+
+        follower.Bind(surface, a, b, c, weights, rest);
+        return true;
+    }
+
+    /// <summary>
     /// Locates a point given in the mesh's local X/Z plane: the triangle covering it and its barycentric
     /// weights. Triangles that are degenerate in that plane are skipped.
     /// </summary>

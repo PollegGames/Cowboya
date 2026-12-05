@@ -32,6 +32,7 @@ public class CubeConveyorController : MonoBehaviour
         if (currentCube == null)
             return;
 
+        PutOnBelt(currentCube);
         currentCube.OnGrabbed += HandleCubeGrabbed;
 
         var rb = currentCube.GetComponent<Rigidbody2D>();
@@ -59,15 +60,16 @@ public class CubeConveyorController : MonoBehaviour
         {
             if (cubeSpawner != null)
             {
-                Transform parent = currentCube.transform.parent;
                 Vector3 position = currentCube.transform.position;
 
                 currentCube.OnGrabbed -= HandleCubeGrabbed;
                 Destroy(currentCube.gameObject);
 
-                currentCube = cubeSpawner.SpawnRandomUpgrade(parent, position);
+                currentCube = cubeSpawner.SpawnRandomUpgrade(spawnPoint, position);
                 if (currentCube != null)
                 {
+                    currentCube.transform.position = position; // Same place and depth as the white cube.
+                    PutOnBelt(currentCube);
                     currentCube.OnGrabbed += HandleCubeGrabbed;
                     var rbNew = currentCube.GetComponent<Rigidbody2D>();
                     if (rbNew != null)
@@ -102,6 +104,19 @@ public class CubeConveyorController : MonoBehaviour
         currentCube.transform.SetParent(null);
         ClearCurrentCube();
     }
+
+    /// <summary>
+    /// The spawn point follows the player (MoveWithPlayerPosition) and jumps back to its base when the
+    /// player leaves the room: a cube left under it jumped with it, out of the room. The cube is carried by
+    /// the conveyor itself and only moves toward the exit.
+    /// </summary>
+    private void PutOnBelt(CubePickup cube)
+    {
+        cube.transform.SetParent(transform, true);
+    }
+
+    /// <summary>The cube on the belt (tests).</summary>
+    public CubePickup CurrentCube => currentCube;
 
     private void HandleCubeGrabbed(CubePickup cube)
     {
