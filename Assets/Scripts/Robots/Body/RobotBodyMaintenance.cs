@@ -40,6 +40,21 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
         if (stateController != null && stateController.CurrentState == RobotState.Dead)
             return;
 
+        if (!ShouldRespawnWhenStuck(isBoss))
+        {
+            // The Boss is unique and lives in the end room: never recreate it elsewhere
+            // (the respawn used to drop a new Boss on a random Work point, i.e. in the Worker room).
+            // Drop the blocked path; its next patrol picks a new end-room target.
+            if (controller is RobotBodyController body)
+                body.StopMovement();
+            // Without a path the patrol would never arrive: finish it so the next one picks another target.
+            var heart = controller.GetComponent<RobotHeartNew>();
+            if (heart != null && heart.CurrentTask != null && heart.CurrentTask.Type == RobotTaskType.Patrol)
+                heart.CompleteCurrentTask();
+            Debug.Log($"[Boss] '{controller.name}' is stuck; it stays in its room and re-plans.", controller);
+            return;
+        }
+
         var respawn = respawnService;
         if (respawn == null)
         {
@@ -54,6 +69,14 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
         }
 
         ObjectPool.Instance.Release(controller.gameObject);
+    }
+
+    /// <summary>
+    /// Whether a robot stuck on its path is replaced by a new one. Never for the Boss.
+    /// </summary>
+    public static bool ShouldRespawnWhenStuck(bool isBoss)
+    {
+        return !isBoss;
     }
 
     public void OnReleaseToPool()
