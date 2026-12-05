@@ -41,7 +41,7 @@ public class MachineShutdownAndSlotTests
     [Test]
     public void PowerOff_KeepsBeltCubeParked_AndSpawnsNothing()
     {
-        FactoryMachine machine = CreateProducingMachine(out CubeConveyorController conveyor, out Transform spawnPoint);
+        FactoryMachine machine = CreateProducingMachine(out CubeConveyorController conveyor, out _);
         RobotBrainNew worker = CreateBareWorker("Worker");
         machine.AttachRobot(worker.gameObject);
         InvokeSpawn(machine);
@@ -52,7 +52,8 @@ public class MachineShutdownAndSlotTests
         machine.PowerOff();
 
         Assert.AreSame(cube, GetBeltCube(conveyor), "The cube stays on the belt instead of being released.");
-        Assert.AreSame(spawnPoint, cube.transform.parent, "The cube is not dropped as a loose cube.");
+        // The belt carries its cube (parented to the conveyor, not to the moving spawn point).
+        Assert.AreSame(conveyor.transform, cube.transform.parent, "The cube is not dropped as a loose cube.");
         Assert.AreEqual(RigidbodyType2D.Kinematic, cube.GetComponent<Rigidbody2D>().bodyType);
         Assert.IsTrue(conveyor.IsPaused, "A switched-off machine stops its belt.");
 
