@@ -31,11 +31,16 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     private readonly List<RobotStateController> hostileCandidates = new List<RobotStateController>();
     private readonly List<BaseMachine> machineCandidates = new List<BaseMachine>();
 
+    private readonly RobotAllyPlayerCollision playerCollision = new RobotAllyPlayerCollision();
+
     private bool isAlly;
     private bool isDown;
+    private int runRosterId = -1;
     private Transform playerOverride;
     private Transform cachedPlayer;
+    private GameObject cachedPlayerRoot;
     private float nextPlayerSearchTime;
+    private float nextPlayerRootSearchTime;
     private AllyIntent currentIntent;
     private Component currentTarget;
     private float nextScanTime;
@@ -57,6 +62,10 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     public Component CurrentTarget => currentTarget;
     /// <summary>Settings in use.</summary>
     public RobotAllySettings Settings => RobotAllySettings.Resolve(settings);
+    /// <summary>Id of this ally in <see cref="RobotAllyRunRoster"/>, or -1.</summary>
+    public int RunRosterId => runRosterId;
+    /// <summary>The player this ally currently passes through (collisions ignored), or null.</summary>
+    public GameObject PlayerWithIgnoredCollisions => playerCollision.IgnoredPlayer;
 
     /// <summary>Uses this transform as the player instead of searching the scene. Used by tests.</summary>
     public void SetPlayerOverride(Transform player) {
@@ -68,6 +77,19 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     /// </summary>
     /// <returns>True when the robot is an ally afterwards.</returns>
     public bool BecomeAlly(RobotAllySettings allySettings = null) {
+        return BecomeAllyInternal(allySettings, -1);
+    }
+
+    /// <summary>
+    /// Turns a robot respawned in a new level back into the run's ally <paramref name="rosterId"/>.
+    /// Used by <see cref="RobotAllyRunRestorer"/>.
+    /// </summary>
+    /// <returns>True when the robot is an ally afterwards.</returns>
+    public bool RestoreAlly(int rosterId, RobotAllySettings allySettings = null) {
+        return BecomeAllyInternal(allySettings, rosterId);
+    }
+
+    private bool BecomeAllyInternal(RobotAllySettings allySettings, int rosterId) {
         if (isAlly)
             return true;
 
@@ -82,8 +104,10 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
 
         isAlly = true;
         isDown = false;
+        runRosterId = rosterId >= 0 && RobotAllyRunRoster.Contains(rosterId) ? rosterId : RobotAllyRunRoster.Add(heart.Role);
         RobotAllyRegistry.Register(this);
         PauseEnemyBehaviour();
+        RefreshPlayerCollision();
         ApplyVisualCue();
         currentIntent = AllyIntent.Idle(SelfPosition);
         currentTarget = null;
@@ -102,6 +126,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         StopActing();
         RemoveVisualCue();
         ResumeEnemyBehaviour();
+        playerCollision.Restore();
+        LeaveRunRoster();
         isAlly = false;
         isDown = false;
         currentTarget = null;
@@ -148,6 +174,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
         }
 
+        RefreshPlayerCollision();
+
         float now = Time.time;
         if (now >= nextScanTime) {
             nextScanTime = now + Settings.ScanInterval;
@@ -157,13 +185,24 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         Act(now);
     }
 
+    private void OnEnable() {
+        // Ignored collisions may be lost while a collider is inactive: apply them again.
+        if (isAlly && !isDown) {
+            playerCollision.Restore();
+            RefreshPlayerCollision();
+        }
+    }
+
     private void LateUpdate() {
         UpdateMarkerPosition();
     }
 
     private void OnDestroy() {
+        // The run roster keeps this ally: its scene is unloading and the next level brings it back.
         if (isAlly)
             RobotAllyRegistry.Unregister(this);
+
+        playerCollision.Restore();
 
         DestroyMarker();
     }
@@ -374,7 +413,21 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         StopActing();
         DestroyMarker();
         isDown = true;
+        LeaveRunRoster();
         RobotAllyRegistry.Unregister(this);
+    }
+
+    private void LeaveRunRoster() {
+        if (runRosterId >= 0)
+            RobotAllyRunRoster.Remove(runRosterId);
+        runRosterId = -1;
+    }
+
+    /// <summary>Makes sure this ally passes through the current player (a new player instance included).</summary>
+    private void RefreshPlayerCollision() {
+        GameObject player = ResolvePlayerRoot();
+        if (player != null && player != playerCollision.IgnoredPlayer)
+            playerCollision.Ignore(gameObject, player);
     }
 
     private void AimArmsAt(Vector2 position) {
@@ -556,6 +609,23 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
 
         cachedPlayer = movement.BodyReference != null ? movement.BodyReference.transform : movement.transform;
         return cachedPlayer;
+    }
+
+    private GameObject ResolvePlayerRoot() {
+        if (playerOverride != null) {
+            PlayerBrain overrideBrain = playerOverride.GetComponentInParent<PlayerBrain>();
+            return overrideBrain != null ? overrideBrain.gameObject : playerOverride.gameObject;
+        }
+
+        if (cachedPlayerRoot != null)
+            return cachedPlayerRoot;
+        if (Application.isPlaying && Time.time < nextPlayerRootSearchTime)
+            return null;
+
+        nextPlayerRootSearchTime = Time.time + PlayerSearchInterval;
+        PlayerBrain brain = FindFirstObjectByType<PlayerBrain>();
+        cachedPlayerRoot = brain != null ? brain.gameObject : null;
+        return cachedPlayerRoot;
     }
 
     private static bool IsLive(Behaviour behaviour) {

@@ -202,6 +202,9 @@ public class PlayerRunStats : ScriptableObject
         hasValues = false;
         GearsChanged?.Invoke();
 
+        // A new or finished run has no ally yet.
+        RobotAllyRunRoster.Clear();
+
         Debug.Log("[PlayerRunStats] Run stats reset.");
     }
 
