@@ -39,3 +39,34 @@ Liste seulement, rien n'est encore corrigé. Regroupée en lots qui ne touchent 
 
 ## Lot 7 — Niveaux
 20. **Alarme de l'usine remise à zéro** : si le joueur l'a déclenchée, elle se déclenche encore au niveau suivant. À chaque niveau, l'alerte doit revenir à la normale.
+
+---
+
+# À corriger — liste du 2026-12-05
+
+Liste seulement, rien n'est encore corrigé.
+
+## Lot A — Profondeur et affichage
+21. **Tuyau de la Furnace** : le haut du tuyau doit suivre le mesh du background (plafond). Piste : séparer en 2 matériaux/meshes, un pour la machine, un pour le tuyau, comme le câble et la prise murale.
+22. **Junks devant le spawn du robot collecteur** : les junks apparaissent derrière le spawn du collecteur. Les panneaux doivent être très en arrière dans la toile, près du background.
+23. **Cubes posés par le Worker** : ils n'ont pas le `MoveWithPlayerPosition` et ne suivent donc pas le background du garage, là où ils doivent être.
+24. **Câble et prise** : la machine de batteries doit être devant son câble et sa prise. De manière générale, câble et prise vont en arrière dans la toile, aussi par rapport à la machine Rest.
+25. **Joueur au premier plan** : le joueur doit être l'élément le plus visible de la toile (vu derrière le distributeur de batteries), hormis les murs qui entourent les salles.
+26. **Worker allié devant le collecteur de cubes** : en mode allié, le Worker semble s'afficher devant le collecteur.
+
+## Lot B — Spawns
+27. **Cubes blancs** : ils n'apparaissent pas au bon endroit. Ils doivent suivre la zone orange de la capture (devant le garage, en bas à droite de l'ouverture).
+28. **Robot collecteur dans la salle du Boss** : en ajouter un.
+
+## Lot C — Grab et joueur
+29. **Grab décalé** : l'objet attrapé (prise, cubes, etc.) est tenu loin de la vraie position de la main du joueur.
+30. **Pas de grab du cube dans la zone de la machine Worker** : le cube reste derrière sur le conveyor ; quand on essaie d'éteindre la machine, on attrape le cube sans le savoir.
+31. **Mode faint** : les bras restent actifs et suivent encore la visée vers le haut. Les désactiver pour qu'ils tombent aussi en ragdoll.
+
+## Lot D — Visuel machines
+32. **Engrenages** : agrandir leur taille.
+
+## Lot E — IA des robots
+33. **Rôle des Workers** : aller chercher des cubes (couleur ou blancs) et les amener au collecteur de cubes de la salle de départ. Au labo, ils ne font rien.
+34. **Rôle des Security** : aller éteindre les machines.
+35. **Ordre d'apparition** : d'abord les spawns (machines/points), ensuite les Security, enfin les Workers.
