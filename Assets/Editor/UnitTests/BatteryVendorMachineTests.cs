@@ -264,9 +264,10 @@ public class BatteryVendorMachineTests {
             Assert.AreEqual($"Battery+{(i + 1) * 10}", machine.GetOffer(i).Prefab != null ? machine.GetOffer(i).Prefab.name : null);
 
         BatteryMachineButton[] buttons = prefab.GetComponentsInChildren<BatteryMachineButton>(true);
-        Assert.AreEqual(8, buttons.Length, "4 drawn buttons + 4 showcase batteries.");
-        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 0, 1, 2, 3 }, buttons.Select(b => b.OfferIndex).ToArray());
+        Assert.AreEqual(4, buttons.Length, "Only the 4 drawn buttons; the showcase batteries are decoration.");
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, buttons.Select(b => b.OfferIndex).ToArray());
         foreach (BatteryMachineButton button in buttons) {
+            StringAssert.StartsWith(BatteryMachine.ButtonPrefix, button.name);
             Assert.AreSame(machine, button.Machine);
             Assert.IsNotNull(button.GetComponent<ToggleButton>());
             Collider2D hit = button.GetComponent<Collider2D>();
@@ -309,11 +310,7 @@ public class BatteryVendorMachineTests {
         for (int i = 0; i < 4; i++) {
             Transform showcase = prefab.transform.Find(BatteryMachine.ShowcasePrefix + (i + 1));
             Assert.IsNotNull(showcase, $"Showcase battery {i + 1}");
-            BatteryMachineButton buy = showcase.GetComponent<BatteryMachineButton>();
-            Assert.IsNotNull(buy, "Pressing the battery buys it.");
-            Assert.AreEqual(i, buy.OfferIndex);
-            Assert.IsNotNull(showcase.GetComponent<ToggleButton>());
-            Assert.IsNotNull(showcase.Find(BatteryMachine.GrabZoneName));
+            AssertDecorativeShowcase(showcase);
 
             SpriteRenderer art = showcase.Find(BatteryMachine.ShowcaseArtName).GetComponent<SpriteRenderer>();
             Assert.IsNotNull(art);
@@ -334,6 +331,55 @@ public class BatteryVendorMachineTests {
         Assert.LessOrEqual(heights[0], heights[3] + 0.0001f, "+10 not bigger than +40");
     }
 
+    /// <summary>
+    /// Playtest 2026-12-03 (A_Corriger 13): a grab near the machine lit the showcase batteries too. Re-running the
+    /// layout, even over an interactive showcase of an earlier bake, leaves only the 4 drawn buttons pressable and
+    /// lit; the showcase batteries are pure decoration.
+    /// </summary>
+    [Test]
+    public void Layout_OnlyTheFourButtonsLight_ShowcaseBatteriesAreDecoration() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BatteryMachinePrefabBaker.PrefabPath);
+        Assert.IsNotNull(prefab);
+        GameObject instance = Object.Instantiate(prefab);
+        created.Add(instance);
+        BatteryMachinePrefabBaker.RebuildProBuilderMesh(instance);
+        BatteryMachine machine = instance.GetComponent<BatteryMachine>();
+
+        // An earlier layout made the showcase pressable/grabbable with a feedback quad.
+        Transform oldShowcase = instance.transform.Find(BatteryMachine.ShowcasePrefix + 1);
+        Assert.IsNotNull(oldShowcase);
+        oldShowcase.gameObject.AddComponent<BoxCollider2D>().isTrigger = true;
+        oldShowcase.gameObject.AddComponent<ToggleButton>();
+        var grabZone = new GameObject(BatteryMachine.GrabZoneName);
+        grabZone.transform.SetParent(oldShowcase, false);
+        grabZone.AddComponent<BoxCollider2D>();
+
+        Assert.IsTrue(machine.TryBuildLayout(logFailures: true));
+
+        BatteryMachineButton[] buttons = instance.GetComponentsInChildren<BatteryMachineButton>(true);
+        CollectionAssert.AreEquivalent(
+            new[] { "BuyButton_1", "BuyButton_2", "BuyButton_3", "BuyButton_4" },
+            buttons.Select(b => b.name).ToArray(),
+            "Only the drawn buttons 1-4 react (and light) on a grab or a hit.");
+        foreach (IGrabbable grabbable in instance.GetComponentsInChildren<IGrabbable>(true))
+            StringAssert.StartsWith(BatteryMachine.ButtonPrefix, ((Component)grabbable).name);
+        for (int i = 0; i < 4; i++)
+            AssertDecorativeShowcase(instance.transform.Find(BatteryMachine.ShowcasePrefix + (i + 1)));
+    }
+
+    private static void AssertDecorativeShowcase(Transform showcase) {
+        Assert.IsNotNull(showcase);
+        Assert.IsEmpty(showcase.GetComponentsInChildren<Collider2D>(true), $"{showcase.name}: not hit nor grabbed.");
+        Assert.IsEmpty(showcase.GetComponentsInChildren<ToggleButton>(true), $"{showcase.name}: not a button.");
+        Assert.IsEmpty(showcase.GetComponentsInChildren<IGrabbable>(true), $"{showcase.name}: not grabbable.");
+        Assert.IsEmpty(showcase.GetComponentsInChildren<BatteryMachineButton>(true), $"{showcase.name}: does not buy.");
+        Assert.IsNull(showcase.Find(BatteryMachine.FeedbackName), $"{showcase.name}: no flash quad.");
+        Assert.IsTrue(BatteryMachine.IsDecorativeShowcase(showcase));
+        Renderer[] renderers = showcase.GetComponentsInChildren<Renderer>(true);
+        Assert.AreEqual(1, renderers.Length, $"{showcase.name}: only the battery drawing.");
+        Assert.IsInstanceOf<SpriteRenderer>(renderers[0]);
+    }
+
     [Test]
     public void PlaceholderMaterials_AreGone() {
         Assert.IsFalse(AssetDatabase.IsValidFolder(BatteryMachinePrefabBaker.OldPlaceholderFolder));
@@ -349,7 +395,10 @@ public class BatteryVendorMachineTests {
         BatteryMachine machine = machines[0];
         Assert.AreEqual(0, machine.gameObject.layer, "Visible layer (Default).");
         Assert.IsNull(machine.GetComponent<WarpMeshXYSkew>(), "Static like the rest machine: stays next to it in game.");
-        Assert.AreEqual(8, machine.GetComponentsInChildren<BatteryMachineButton>(true).Length);
+        Assert.AreEqual(4, machine.GetComponentsInChildren<BatteryMachineButton>(true).Length, "Only the drawn buttons 1-4.");
+        for (int i = 0; i < 4; i++)
+            Assert.IsTrue(BatteryMachine.IsDecorativeShowcase(machine.transform.Find(BatteryMachine.ShowcasePrefix + (i + 1))),
+                "The room's showcase batteries are decoration (no light on grab).");
 
         foreach (string formerRoom in BatteryMachinePrefabBaker.FormerRoomPaths) {
             GameObject other = AssetDatabase.LoadAssetAtPath<GameObject>(formerRoom);
