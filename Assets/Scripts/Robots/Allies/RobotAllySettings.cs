@@ -10,7 +10,7 @@ public class RobotAllySettings : ScriptableObject {
     public const string ResourcePath = "Gameplay/RobotAllySettings";
 
     [Header("Recruitment")]
-    [SerializeField, Tooltip("A saved Worker becomes an ally that picks up gears for the player.")]
+    [SerializeField, Tooltip("A saved Worker becomes an ally that brings cubes to the start room's collector and picks up gears.")]
     private bool workerAlliesEnabled = true;
     [SerializeField, Tooltip("A saved Security Guard becomes an ally that defends the player and turns machines off.")]
     private bool guardAlliesEnabled = true;
@@ -29,6 +29,16 @@ public class RobotAllySettings : ScriptableObject {
     [SerializeField, Min(0f), Tooltip("A new path is requested only when the destination moved at least this far.")]
     private float repathMoveThreshold = 1f;
 
+    [Header("Worker ally: cubes")]
+    [SerializeField, Tooltip("The Worker fetches white and colour cubes and brings them to the start room's cube collector.")]
+    private bool fetchCubes = true;
+    [SerializeField, Min(0f), Tooltip("The Worker only fetches cubes lying within this distance of the player.")]
+    private float cubeSearchRadius = 10f;
+    [SerializeField, Min(0.05f), Tooltip("Distance at which the Worker takes a cube in hand.")]
+    private float cubeReachDistance = 1.1f;
+    [SerializeField, Min(0.05f), Tooltip("Distance to the cube collector at which the Worker hands its cube in.")]
+    private float cubeDeliverDistance = 1.5f;
+
     [Header("Worker ally: gears")]
     [SerializeField, Min(0f), Tooltip("The Worker only fetches gears lying within this distance of the player.")]
     private float gearSearchRadius = 7f;
@@ -46,8 +56,15 @@ public class RobotAllySettings : ScriptableObject {
     [Header("Guard ally: machines")]
     [SerializeField, Tooltip("The Guard turns off powered machines near the player when nobody needs defending.")]
     private bool turnOffMachines = true;
-    [SerializeField, Min(0f), Tooltip("The Guard only turns off machines within this distance of the player.")]
+    [SerializeField, Tooltip("On: the Guard goes through the powered machines of the whole level, Spawn machines first, then "
+        + "Security, then Worker, then Rest. Off: only machines within Machine Search Radius of the player, same order.")]
+    private bool turnOffMachinesAnywhere = true;
+    [SerializeField, Min(0f), Tooltip("When Turn Off Machines Anywhere is off, the Guard only turns off machines within this distance of the player.")]
     private float machineSearchRadius = 6f;
+    [SerializeField, Min(1f), Tooltip("Seconds after which the Guard gives up a machine it cannot reach and tries the next one.")]
+    private float machineGiveUpSeconds = 25f;
+    [SerializeField, Min(0f), Tooltip("Seconds before the Guard tries again a machine it gave up.")]
+    private float machineRetryDelay = 30f;
     [SerializeField, Min(0.1f), Tooltip("Distance at which the Guard reaches a machine and switches it off.")]
     private float machineReachDistance = 2f;
     [SerializeField, Tooltip("Machine types the Guard is allowed to switch off.")]
@@ -85,13 +102,20 @@ public class RobotAllySettings : ScriptableObject {
     public float ScanInterval => scanInterval;
     public float RepathInterval => repathInterval;
     public float RepathMoveThreshold => repathMoveThreshold;
+    public bool FetchCubes => fetchCubes;
+    public float CubeSearchRadius => cubeSearchRadius;
+    public float CubeReachDistance => cubeReachDistance;
+    public float CubeDeliverDistance => cubeDeliverDistance;
     public float GearSearchRadius => gearSearchRadius;
     public float GearReachDistance => gearReachDistance;
     public float DefendRadius => defendRadius;
     public float AttackRange => attackRange;
     public IReadOnlyList<RobotRole> HostileRoles => hostileRoles;
     public bool TurnOffMachines => turnOffMachines;
+    public bool TurnOffMachinesAnywhere => turnOffMachinesAnywhere;
     public float MachineSearchRadius => machineSearchRadius;
+    public float MachineGiveUpSeconds => machineGiveUpSeconds;
+    public float MachineRetryDelay => machineRetryDelay;
     public float MachineReachDistance => machineReachDistance;
     public IReadOnlyList<MachineType> MachineTypesToTurnOff => machineTypesToTurnOff;
     public bool TintSprites => tintSprites;
@@ -136,6 +160,12 @@ public class RobotAllySettings : ScriptableObject {
         gearSearchRadius = Mathf.Max(0f, gearRadius);
         defendRadius = Mathf.Max(0f, defend);
         machineSearchRadius = Mathf.Max(0f, machineRadius);
+    }
+
+    /// <summary>Overrides the Guard machine scope and the Worker cube radius. Used by tests.</summary>
+    public void ConfigureRoles(bool machinesAnywhere, float cubeRadius) {
+        turnOffMachinesAnywhere = machinesAnywhere;
+        cubeSearchRadius = Mathf.Max(0f, cubeRadius);
     }
 
     /// <summary>Turns the visual cue off. Used by tests.</summary>

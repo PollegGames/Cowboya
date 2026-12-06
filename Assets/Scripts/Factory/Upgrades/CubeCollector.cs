@@ -44,9 +44,21 @@ public class CubeCollector : MonoBehaviour {
             return;
         }
 
+        TryCollect(pickup);
+    }
+
+    /// <summary>
+    /// Collects one cube as if it had entered the collector's trigger. Used by the trigger and by
+    /// ally Workers that deliver a cube in hand.
+    /// </summary>
+    /// <returns>True when the cube was stored (and destroyed).</returns>
+    public bool TryCollect(CubePickup pickup) {
+        if (pickup == null) {
+            return false;
+        }
+
         if (collectionMode == CubeCollectionMode.ImmediateUpgradeLegacy) {
-            TryCollectLegacyUpgrade(pickup);
-            return;
+            return TryCollectLegacyUpgrade(pickup);
         }
 
         RunProgressManager manager = RunProgressManager.Instance;
@@ -54,10 +66,10 @@ public class CubeCollector : MonoBehaviour {
             Debug.LogWarning(
                 $"[{nameof(CubeCollector)}] Cannot collect '{pickup.name}' because RunProgressManager is missing.",
                 this);
-            return;
+            return false;
         }
 
-        TryCollectForLaboratory(pickup, manager.LaboratoryProgress);
+        return TryCollectForLaboratory(pickup, manager.LaboratoryProgress);
     }
 
     /// <summary>

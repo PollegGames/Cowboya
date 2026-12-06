@@ -4,8 +4,10 @@ using UnityEngine;
 /// <summary>
 /// Drives a saved Worker or Security Guard as an ally of the player.
 /// While active it pauses the enemy Heart/Brain (no more work cycle, no more attacks on the player) and steers the
-/// existing body itself: the Worker fetches gears near the player, the Guard hits hostile robots near the player
-/// or switches machines off, and both follow the player otherwise. Added by <see cref="SavedRobotAllyRecruiter"/>.
+/// existing body itself: the Worker brings white and colour cubes to the start room's cube collector (then gears),
+/// the Guard hits hostile robots near the player or switches the level's machines off (Spawn, then Security, then
+/// Worker machines), and both follow the player otherwise. At the laboratory they stay where they are.
+/// Added by <see cref="SavedRobotAllyRecruiter"/>.
 /// </summary>
 [DisallowMultipleComponent]
 public class RobotAllyController : MonoBehaviour, IPooledObject {
@@ -30,6 +32,17 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     private readonly List<GearPickup> gearCandidates = new List<GearPickup>();
     private readonly List<RobotStateController> hostileCandidates = new List<RobotStateController>();
     private readonly List<BaseMachine> machineCandidates = new List<BaseMachine>();
+    private readonly List<MachineType> machineTypes = new List<MachineType>();
+    private readonly List<Vector2> cubePositions = new List<Vector2>();
+    private readonly List<CubePickup> cubeCandidates = new List<CubePickup>();
+    private readonly Dictionary<BaseMachine, float> skippedMachines = new Dictionary<BaseMachine, float>();
+    private Collider2D[] cargoIgnoredRobotColliders;
+    private Collider2D[] cargoIgnoredCubeColliders;
+    private CubePickup carriedCube;
+    private Transform carryAnchor;
+    private CubeCollector deliveryCollector;
+    private BaseMachine pursuedMachine;
+    private float pursuedMachineSince;
 
     private readonly RobotAllyPlayerCollision playerCollision = new RobotAllyPlayerCollision();
 
@@ -58,8 +71,12 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     public RobotRole Role => heart != null ? heart.Role : RobotRole.Worker;
     /// <summary>Last decision taken.</summary>
     public AllyIntent CurrentIntent => currentIntent;
-    /// <summary>Gear, hostile robot or machine targeted by the last decision, or null.</summary>
+    /// <summary>Gear, cube, hostile robot, machine or cube collector targeted by the last decision, or null.</summary>
     public Component CurrentTarget => currentTarget;
+    /// <summary>Cube this Worker ally holds, or null.</summary>
+    public CubePickup CarriedCube => IsStillCarrying() ? carriedCube : null;
+    /// <summary>When set, overrides the laboratory detection (true: behave as in the laboratory). Used by tests.</summary>
+    public bool? LaboratoryOverride { get; set; }
     /// <summary>Settings in use.</summary>
     public RobotAllySettings Settings => RobotAllySettings.Resolve(settings);
     /// <summary>Id of this ally in <see cref="RobotAllyRunRoster"/>, or -1.</summary>
@@ -124,6 +141,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
 
         StopActing();
+        DropCarriedCube();
         RemoveVisualCue();
         ResumeEnemyBehaviour();
         playerCollision.Restore();
@@ -143,19 +161,28 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         Vector2 self = SelfPosition;
         AllyIntent previous = currentIntent;
 
-        if (!isAlly || isDown || player == null) {
+        if (!isAlly || isDown || player == null || IsInLaboratory()) {
+            // At the laboratory allies have nothing to do: they stay where they are (A_Corriger #33).
             currentIntent = AllyIntent.Idle(self);
             currentTarget = null;
         } else if (Role == RobotRole.SecurityGuard) {
             Vector2 playerPosition = player.position;
             CollectHostiles();
             CollectMachines();
-            currentIntent = RobotAllyDecision.ChooseGuardIntent(self, playerPosition, primaryPositions, secondaryPositions, activeSettings);
+            currentIntent = RobotAllyDecision.ChooseGuardIntent(
+                self, playerPosition, primaryPositions, secondaryPositions, machineTypes, activeSettings);
             currentTarget = ResolveTarget(currentIntent);
         } else {
             Vector2 playerPosition = player.position;
+            bool carrying = IsStillCarrying();
+            if (!carrying)
+                carriedCube = null;
+            deliveryCollector = ResolveDeliveryCollector();
+            Vector2? collectorPosition = deliveryCollector != null ? (Vector2)deliveryCollector.transform.position : (Vector2?)null;
+            CollectCubes();
             CollectGears();
-            currentIntent = RobotAllyDecision.ChooseWorkerIntent(self, playerPosition, primaryPositions, activeSettings);
+            currentIntent = RobotAllyDecision.ChooseWorkerIntent(
+                self, playerPosition, cubePositions, carrying, collectorPosition, primaryPositions, activeSettings);
             currentTarget = ResolveTarget(currentIntent);
         }
 
@@ -238,6 +265,14 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
                 ActAttackHostile(now);
                 break;
 
+            case AllyIntentKind.FetchCube:
+                ActFetchCube(now);
+                break;
+
+            case AllyIntentKind.DeliverCube:
+                ActDeliverCube(now);
+                break;
+
             default:
                 StopMoving();
                 StopAttack();
@@ -266,19 +301,174 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     private void ActTurnOffMachine(float now) {
         BaseMachine machine = currentTarget as BaseMachine;
         if (machine == null || !machine.IsOn) {
+            pursuedMachine = null;
             RequestRescan();
             return;
+        }
+
+        if (machine != pursuedMachine) {
+            pursuedMachine = machine;
+            pursuedMachineSince = now;
         }
 
         Vector2 machinePosition = machine.transform.position;
         if (Vector2.Distance(SelfPosition, machinePosition) <= Settings.MachineReachDistance) {
             StopMoving();
             machine.PowerOffOnly();
+            pursuedMachine = null;
+            RequestRescan();
+            return;
+        }
+
+        // A machine out of reach must not block the whole shutdown order: skip it for a while.
+        if (now - pursuedMachineSince > Settings.MachineGiveUpSeconds) {
+            skippedMachines[machine] = now + Settings.MachineRetryDelay;
+            pursuedMachine = null;
+            StopMoving();
             RequestRescan();
             return;
         }
 
         MoveTo(machinePosition, now);
+    }
+
+    private void ActFetchCube(float now) {
+        CubePickup cube = currentTarget as CubePickup;
+        if (cube == null || !IsFetchableCube(cube) || IsCubeTakenByOtherAlly(cube)) {
+            RequestRescan();
+            return;
+        }
+
+        Vector2 cubePosition = cube.transform.position;
+        if (Vector2.Distance(SelfPosition, cubePosition) <= Settings.CubeReachDistance) {
+            StopMoving();
+            TakeCube(cube);
+            RequestRescan();
+            return;
+        }
+
+        MoveTo(cubePosition, now);
+    }
+
+    private void ActDeliverCube(float now) {
+        if (!IsStillCarrying()) {
+            carriedCube = null;
+            RequestRescan();
+            return;
+        }
+
+        CubeCollector collector = currentTarget as CubeCollector;
+        if (collector == null) {
+            RequestRescan();
+            return;
+        }
+
+        Vector2 collectorPosition = collector.transform.position;
+        if (Vector2.Distance(SelfPosition, collectorPosition) <= Settings.CubeDeliverDistance) {
+            StopMoving();
+            DeliverCube(collector);
+            RequestRescan();
+            return;
+        }
+
+        MoveTo(collectorPosition, now);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="cube"/> in hand, like the player's grab: a conveyor or a garage slot lets it go.
+    /// </summary>
+    /// <returns>True when the cube is held afterwards.</returns>
+    public bool TakeCube(CubePickup cube) {
+        if (cube == null || IsStillCarrying() || !IsFetchableCube(cube))
+            return false;
+
+        Transform anchor = ResolveCarryAnchor();
+        Collider2D[] robotColliders = GetComponentsInChildren<Collider2D>(true);
+        cube.AttachToCarrier(anchor);
+        if (cube == null || cube.transform.parent != anchor)
+            return false;
+
+        carriedCube = cube;
+        IgnoreCargoCollisions(robotColliders, cube.GetComponentsInChildren<Collider2D>(true));
+        return true;
+    }
+
+    /// <summary>
+    /// Hands the cube in to <paramref name="collector"/>; if it refuses it, the cube is dropped on it.
+    /// </summary>
+    /// <returns>True when the collector stored the cube.</returns>
+    public bool DeliverCube(CubeCollector collector) {
+        CubePickup cube = CarriedCube;
+        if (cube == null || collector == null)
+            return false;
+
+        DropCarriedCube();
+        cube.transform.position = new Vector3(collector.transform.position.x, collector.transform.position.y, cube.transform.position.z);
+        return collector.TryCollect(cube);
+    }
+
+    private void DropCarriedCube() {
+        CubePickup cube = carriedCube;
+        carriedCube = null;
+        RestoreCargoCollisions();
+        if (cube == null || carryAnchor == null || cube.transform.parent != carryAnchor)
+            return;
+
+        if (isActiveAndEnabled && gameObject.activeInHierarchy)
+            cube.OnRelease(Vector2.zero);
+        else
+            cube.ReleaseFromDeactivatingCarrier();
+    }
+
+    private bool IsStillCarrying() {
+        return carriedCube != null && carryAnchor != null && carriedCube.IsHeld && carriedCube.transform.parent == carryAnchor;
+    }
+
+    private void IgnoreCargoCollisions(Collider2D[] robotColliders, Collider2D[] cubeColliders) {
+        RestoreCargoCollisions();
+        cargoIgnoredRobotColliders = robotColliders;
+        cargoIgnoredCubeColliders = cubeColliders;
+        SetCargoCollisionIgnore(true);
+    }
+
+    private void RestoreCargoCollisions() {
+        SetCargoCollisionIgnore(false);
+        cargoIgnoredRobotColliders = null;
+        cargoIgnoredCubeColliders = null;
+    }
+
+    private void SetCargoCollisionIgnore(bool ignore) {
+        if (cargoIgnoredRobotColliders == null || cargoIgnoredCubeColliders == null)
+            return;
+
+        foreach (Collider2D robotCollider in cargoIgnoredRobotColliders) {
+            if (robotCollider == null)
+                continue;
+            foreach (Collider2D cubeCollider in cargoIgnoredCubeColliders) {
+                if (cubeCollider != null && cubeCollider != robotCollider)
+                    Physics2D.IgnoreCollision(robotCollider, cubeCollider, ignore);
+            }
+        }
+    }
+
+    /// <summary>The hand that carries cubes: a CubeCarryAnchor child, else the right hand bone, else the hips.</summary>
+    private Transform ResolveCarryAnchor() {
+        if (carryAnchor != null)
+            return carryAnchor;
+
+        Transform fallback = null;
+        foreach (Transform child in GetComponentsInChildren<Transform>(true)) {
+            if (child.name == "CubeCarryAnchor") {
+                carryAnchor = child;
+                return carryAnchor;
+            }
+
+            if (fallback == null && child.name == "RHand_Bone" && child.GetComponent<Rigidbody2D>() != null)
+                fallback = child;
+        }
+
+        carryAnchor = fallback != null ? fallback : SelfTransform;
+        return carryAnchor;
     }
 
     private void ActAttackHostile(float now) {
@@ -331,16 +521,97 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     private void CollectMachines() {
         secondaryPositions.Clear();
         machineCandidates.Clear();
+        machineTypes.Clear();
         if (!Settings.TurnOffMachines)
             return;
 
+        float now = Time.time;
         foreach (BaseMachine machine in FindObjectsByType<BaseMachine>(FindObjectsSortMode.None)) {
             if (machine == null || !IsLive(machine) || !machine.IsOn || !Settings.CanTurnOff(machine.Type))
                 continue;
+            if (skippedMachines.TryGetValue(machine, out float retryTime) && now < retryTime)
+                continue;
 
             machineCandidates.Add(machine);
+            machineTypes.Add(machine.Type);
             secondaryPositions.Add(machine.transform.position);
         }
+    }
+
+    private void CollectCubes() {
+        cubePositions.Clear();
+        cubeCandidates.Clear();
+        if (!Settings.FetchCubes)
+            return;
+
+        foreach (CubePickup cube in FindObjectsByType<CubePickup>(FindObjectsSortMode.None)) {
+            if (cube == null || !IsLive(cube) || !IsFetchableCube(cube) || IsCubeTakenByOtherAlly(cube))
+                continue;
+
+            cubeCandidates.Add(cube);
+            cubePositions.Add(cube.transform.position);
+        }
+    }
+
+    /// <summary>
+    /// A cube the Worker ally may take: not held by anyone, not claimed or carried by a Worker Collector, and
+    /// not already being collected. Belt and garage cubes count: their conveyor or slot lets them go on a grab.
+    /// </summary>
+    public static bool IsFetchableCube(CubePickup cube) {
+        if (cube == null || cube.IsHeld)
+            return false;
+
+        WhiteCubeCargo cargo = cube.GetComponent<WhiteCubeCargo>();
+        if (cargo != null && cargo.State != WhiteCubeCargoState.Available && cargo.State != WhiteCubeCargoState.Stored)
+            return false;
+
+        // The collector switches the colliders off when it stores a cube.
+        Collider2D cubeCollider = cube.GetComponent<Collider2D>();
+        return cubeCollider == null || cubeCollider.enabled;
+    }
+
+    private bool IsCubeTakenByOtherAlly(CubePickup cube) {
+        foreach (RobotAllyController other in RobotAllyRegistry.Allies) {
+            if (other == null || other == this)
+                continue;
+            if (other.CarriedCube == cube
+                || (other.CurrentIntent.Kind == AllyIntentKind.FetchCube && other.CurrentTarget == cube))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The cube collector of the start room; when no room says it is the start, the collector closest to the ally.
+    /// </summary>
+    private CubeCollector ResolveDeliveryCollector() {
+        CubeCollector closest = null;
+        float closestDistance = float.MaxValue;
+        Vector2 self = SelfPosition;
+        foreach (CubeCollector collector in FindObjectsByType<CubeCollector>(FindObjectsSortMode.None)) {
+            if (collector == null || !IsLive(collector))
+                continue;
+
+            RoomManager room = collector.GetComponentInParent<RoomManager>();
+            if (room != null && room.roomProperties != null && room.roomProperties.usageType == UsageType.Start)
+                return collector;
+
+            float distance = ((Vector2)collector.transform.position - self).sqrMagnitude;
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closest = collector;
+            }
+        }
+
+        return closest;
+    }
+
+    private bool IsInLaboratory() {
+        if (LaboratoryOverride.HasValue)
+            return LaboratoryOverride.Value;
+
+        return FindFirstObjectByType<LaboratoryManager>() != null;
     }
 
     private Component ResolveTarget(AllyIntent intent) {
@@ -348,6 +619,10 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         switch (intent.Kind) {
             case AllyIntentKind.CollectGear:
                 return index >= 0 && index < gearCandidates.Count ? gearCandidates[index] : null;
+            case AllyIntentKind.FetchCube:
+                return index >= 0 && index < cubeCandidates.Count ? cubeCandidates[index] : null;
+            case AllyIntentKind.DeliverCube:
+                return deliveryCollector;
             case AllyIntentKind.AttackHostile:
                 return index >= 0 && index < hostileCandidates.Count ? hostileCandidates[index] : null;
             case AllyIntentKind.TurnOffMachine:
@@ -411,6 +686,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
 
     private void HandleAllyDown() {
         StopActing();
+        DropCarriedCube();
         DestroyMarker();
         isDown = true;
         LeaveRunRoster();
