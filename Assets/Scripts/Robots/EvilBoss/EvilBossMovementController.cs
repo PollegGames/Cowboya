@@ -141,6 +141,24 @@ public class EvilBossMovementController : MonoBehaviour {
         }
 
         isFaint = true;
+
+        // Like the Boss, it powers down standing unless every factory robot is saved (BossRagdollRule).
+        if (BossRagdollRule.KeepsPose(this)) {
+            return;
+        }
+
+        ReleaseFaintRagdoll();
+    }
+
+    /// <summary>
+    /// Lets a fainted Evil Boss go limp (puppet off, free rotations). Called on faint when
+    /// <see cref="BossRagdollRule"/> allows it, or later once every factory robot is saved.
+    /// </summary>
+    public void ReleaseFaintRagdoll() {
+        if (!isFaint) {
+            return;
+        }
+
         if (puppetBinder != null) {
             puppetBinder.enabled = false;
         }

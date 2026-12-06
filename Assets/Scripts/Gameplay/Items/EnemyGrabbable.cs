@@ -40,6 +40,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private readonly List<PausedBehaviour> pausedBehaviours = new List<PausedBehaviour>();
     private readonly List<PausedBehaviour> pendingReleaseRestores = new List<PausedBehaviour>();
     private readonly List<Rigidbody2D> rotationFrozenBodies = new List<Rigidbody2D>();
+    private bool keepsPoseThisGrab;
     private RobotStateController stateController;
     private RobotBodyController bodyController;
     private RobotHeartNew heart;
@@ -169,6 +170,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
 
         grabbed = true;
         activeResistance = ResolveResistanceProfile();
+        keepsPoseThisGrab = KeepsPoseWhenHeld;
         StopRobotActions();
         PauseRobotBehaviours();
         ReleaseFrozenRotations();
@@ -265,10 +267,12 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     public bool StaysSolidWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType());
 
     /// <summary>
-    /// True for the Boss and the Evil Boss: while held their puppet keeps driving the pose and
-    /// their rotation stays frozen, so they never go ragdoll.
+    /// True for the Boss and the Evil Boss while some factory robot is still to save: while held their
+    /// puppet keeps driving the pose and their rotation stays frozen, so they do not go ragdoll
+    /// (see <see cref="BossRagdollRule"/>). Solidity (<see cref="StaysSolidWhenHeld"/>) does not change.
     /// </summary>
-    public bool KeepsPoseWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType());
+    public bool KeepsPoseWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType())
+        && BossRagdollRule.KeepsPose(true, BossRagdollRule.AreAllFactoryRobotsSaved());
 
     /// <summary>
     /// Forces a resistance type (Auto = follow the robot role). Applies from the next grab.
@@ -382,7 +386,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
         PauseBehaviour(bodyController);
         PauseBehaviour(heart);
         PauseBehaviour(brain);
-        if (!KeepsPoseWhenHeld)
+        if (!keepsPoseThisGrab)
         {
             PausePuppetBinders();
         }
@@ -744,7 +748,7 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     private void ReleaseFrozenRotations()
     {
         rotationFrozenBodies.Clear();
-        if (KeepsPoseWhenHeld)
+        if (keepsPoseThisGrab)
         {
             return;
         }

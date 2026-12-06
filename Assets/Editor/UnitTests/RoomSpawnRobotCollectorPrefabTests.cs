@@ -53,6 +53,8 @@ public class RoomSpawnRobotCollectorPrefabTests {
     [TestCase("ROOM_Spawning")]
     [TestCase("ROOM_lift")]
     [TestCase("ROOM_Deads")]
+    // Boss room: point 28 of Docs/A_Corriger.md (2026-12-05) asks for a collector there too.
+    [TestCase("ROOM_End")]
     public void IncludedRoomHasOneConfiguredSpawnRobotCollector(string roomName) {
         GameObject room = LoadRoomPrefab(roomName);
         RoomManager roomManager = room.GetComponent<RoomManager>();
@@ -96,7 +98,6 @@ public class RoomSpawnRobotCollectorPrefabTests {
     }
 
     [TestCase("ROOM_Start")]
-    [TestCase("ROOM_End")]
     public void ExcludedRoomHasNoSpawnRobotCollector(string roomName) {
         GameObject room = LoadRoomPrefab(roomName);
         SpawnRobotCollectorController[] collectors =

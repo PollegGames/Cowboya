@@ -49,6 +49,10 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     private ICollectorTaskBody collectorBody;
 
     public WorkerCondition WorkerConditionState => workerCondition;
+
+    /// <summary>True once the robot was saved (it reached the start room on its way home).</summary>
+    public bool IsSaved => savedReported;
+
     [Header("Saving")]
     private static RoomWaypoint cachedStartWaypoint;
     private static bool triedCacheStart;
@@ -68,7 +72,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     /// </summary>
     public void ReapplyDeathState() {
         if (CurrentState == RobotState.Dead)
-            ApplyEnemyDeathState();
+            ApplyEnemyDeathState(KeepsPoseWhenDown);
     }
 
     private void Awake()
@@ -246,9 +250,11 @@ public class RobotStateController : MonoBehaviour, IPooledObject
 
         if (newState == RobotState.Dead)
         {
-            ApplyEnemyDeathState();
+            bool keepPose = KeepsPoseWhenDown;
+            ApplyEnemyDeathState(keepPose);
             OnStateChanged?.Invoke(newState);
-            jointBreaker?.BreakAll();
+            if (!keepPose)
+                jointBreaker?.BreakAll();
             ReportDeathOnce();
         }
         else
@@ -278,9 +284,11 @@ public class RobotStateController : MonoBehaviour, IPooledObject
             CurrentState = RobotState.Dead;
             deathReported = true;
             savedReported = false;
-            ApplyEnemyDeathState();
+            bool keepPose = KeepsPoseWhenDown;
+            ApplyEnemyDeathState(keepPose);
             OnStateChanged?.Invoke(RobotState.Dead);
-            jointBreaker?.BreakAll();
+            if (!keepPose)
+                jointBreaker?.BreakAll();
         }
     }
 
@@ -350,7 +358,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         OnAnyRobotSaved?.Invoke(this);
     }
 
-    private void ApplyEnemyDeathState()
+    private void ApplyEnemyDeathState(bool keepPose)
     {
         if (IsPlayerRobot())
             return;
@@ -359,6 +367,11 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         bodyController?.StopMovement();
         collectorBody?.StopAllActuators();
         attackController?.StopAttacking();
+
+        // A boss dies standing, in its current pose, unless every factory robot is saved (BossRagdollRule).
+        if (keepPose)
+            return;
+
         SetPuppetBindersEnabled(false);
         ReleaseRotationConstraints();
     }
@@ -375,8 +388,8 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         collectorBody?.StopAllActuators();
         attackController?.StopAttacking();
 
-        // The Boss never goes ragdoll: it powers down standing, in its current pose.
-        if (KeepsPoseWhenFainting)
+        // A boss powers down standing, in its current pose, unless every factory robot is saved (BossRagdollRule).
+        if (KeepsPoseWhenDown)
             return;
 
         SetPuppetBindersEnabled(false);
@@ -384,16 +397,24 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     }
 
     /// <summary>
-    /// True for the Boss: its faint keeps the puppet pose instead of going limp (no ragdoll).
-    /// The Evil Boss is not included: it faints like the player whose rig it uses.
+    /// True for the Boss and the Evil Boss while some factory robot is still to save: fainted or dead,
+    /// they keep their puppet pose instead of going limp (see <see cref="BossRagdollRule"/>).
     /// </summary>
-    public bool KeepsPoseWhenFainting
+    public bool KeepsPoseWhenDown => BossRagdollRule.KeepsPose(this);
+
+    /// <summary>
+    /// Drops a fainted or dead robot that kept its pose into ragdoll (a dead one also breaks apart).
+    /// Called by <see cref="BossRagdollRule"/> once every factory robot is saved.
+    /// </summary>
+    public void ReleaseBossIntoRagdoll()
     {
-        get
-        {
-            var heart = GetComponent<RobotHeartNew>();
-            return heart != null && heart.Role == RobotRole.Boss;
-        }
+        if (IsPlayerRobot() || CurrentState == RobotState.Alive)
+            return;
+
+        SetPuppetBindersEnabled(false);
+        ReleaseRotationConstraints();
+        if (CurrentState == RobotState.Dead)
+            jointBreaker?.BreakAll();
     }
 
     private void RestoreEnemyAliveState()

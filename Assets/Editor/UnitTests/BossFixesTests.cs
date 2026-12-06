@@ -10,8 +10,15 @@ using UnityEngine;
 public class BossFixesTests {
     private readonly List<GameObject> createdObjects = new List<GameObject>();
 
+    [SetUp]
+    public void SetUp() {
+        // Point 36: these lot 5 checks hold while some factory robot is still to save (see BossRagdollRuleTests).
+        BossRagdollRule.AllRobotsSavedOverride = () => false;
+    }
+
     [TearDown]
     public void TearDown() {
+        BossRagdollRule.AllRobotsSavedOverride = null;
         for (int i = createdObjects.Count - 1; i >= 0; i--) {
             if (createdObjects[i] != null) {
                 Object.DestroyImmediate(createdObjects[i]);
@@ -104,7 +111,7 @@ public class BossFixesTests {
         EnemyGrabbable boss = CreateRobot(RobotRole.Boss, out _, out Rigidbody2D body, out SimplePuppetBinder binder);
         RobotStateController state = boss.gameObject.AddComponent<RobotStateController>();
 
-        Assert.IsTrue(state.KeepsPoseWhenFainting);
+        Assert.IsTrue(state.KeepsPoseWhenDown);
         state.UpdateState(RobotState.Faint);
         state.ApplyEnemyFaintPose();
 
@@ -117,7 +124,7 @@ public class BossFixesTests {
         EnemyGrabbable worker = CreateRobot(RobotRole.Worker, out _, out Rigidbody2D body, out SimplePuppetBinder binder);
         RobotStateController state = worker.gameObject.AddComponent<RobotStateController>();
 
-        Assert.IsFalse(state.KeepsPoseWhenFainting);
+        Assert.IsFalse(state.KeepsPoseWhenDown);
         state.UpdateState(RobotState.Faint);
         state.ApplyEnemyFaintPose();
 

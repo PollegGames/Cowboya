@@ -84,8 +84,8 @@ public static class EnemyGrabResistance
         new EnemyGrabResistanceProfile(0.3f, 85f, 55f, 0f, 4f);
 
     /// <summary>
-    /// Boss-class robots (Boss, Evil Boss) stay solid and keep their pose when grabbed:
-    /// the holder cannot walk through them and they never go limp (no ragdoll).
+    /// Boss-class robots (Boss, Evil Boss) stay solid when grabbed, and keep their pose as long as
+    /// <see cref="BossRagdollRule"/> says so (until every factory robot is saved).
     /// </summary>
     public static bool IsBossClass(EnemyGrabResistanceType type)
     {
