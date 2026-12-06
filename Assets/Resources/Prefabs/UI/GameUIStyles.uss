@@ -6,17 +6,17 @@
     background-color: rgba(24, 25, 37, 0);
 }
 
+/* Anchored to the bottom-left corner, out of the layout flow so it never pushes or overflows the screen. */
 .hud-bottom-panel {
-    width: 100%;
-    min-height: 200px;
-    max-height: 300px;
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
     background-color: rgba(35, 38, 58, 0);
     display: flex;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-end;
     justify-content: flex-start;
-    padding: 14px 18px 12px 18px;
-    align-self: flex-start;
+    padding: 0;
 }
 
 .pause-menu {
@@ -122,15 +122,13 @@
 }
 
 .mini-map-preview {
-    width: 160px;
-    min-width: 600px;
-    min-height: 200px;
-    height: 80px;
+    /* Same aspect ratio as MiniMapRT (1600x932) so the map is not cropped. */
+    width: 300px;
+    height: 175px;
     background-color: rgb(24, 26, 34);
     border-width: 2px;
-    border-radius: 12px;
+    border-radius: 10px;
     border-color: rgb(53, 58, 71);
-    margin-right: 18px;
 }
 
 .hud-topbar {

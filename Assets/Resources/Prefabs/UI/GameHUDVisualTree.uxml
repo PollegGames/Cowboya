@@ -50,7 +50,7 @@
         <engine:VisualElement class="hud-mainrow">
             <engine:VisualElement class="gameplaying-area" />
         </engine:VisualElement>
-        <engine:VisualElement class="hud-bottom-panel" style="align-self: flex-end;">
+        <engine:VisualElement class="hud-bottom-panel">
             <engine:VisualElement name="miniMapPreview" class="mini-map-preview" />
         </engine:VisualElement>
     </engine:VisualElement>
