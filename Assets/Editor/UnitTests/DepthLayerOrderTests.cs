@@ -114,9 +114,9 @@ public class DepthLayerOrderTests {
     [TestCase("ROOM_Start.prefab")]
     [TestCase("ROOM_CubeCollector.prefab")]
     [TestCase("ROOM_End.prefab")]
-    public void CubeCollector_IsInFrontOfTheRobots_ButBehindThePlayer(string roomName) {
-        Assert.Greater(SceneDepth.CollectorTrayOffset, SceneDepth.ActorOffsetFromWall, "Tray over the robots.");
-        Assert.Less(SceneDepth.CollectorTrayOffset, 1f, "Tray under the player (puppet 1 unit in front of the wall).");
+    public void CubeCollector_IsBehindEveryActor(string roomName) {
+        Assert.Less(SceneDepth.CollectorTrayOffset, SceneDepth.ActorOffsetFromWall, "Robots and boss over the tray.");
+        Assert.Greater(SceneDepth.CollectorTrayOffset, SceneDepth.CableOffset, "Tray in front of the wall decor.");
 
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RoomFolder + roomName);
         Assert.IsNotNull(prefab, roomName);

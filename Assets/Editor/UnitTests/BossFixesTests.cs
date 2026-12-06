@@ -111,7 +111,7 @@ public class BossFixesTests {
         EnemyGrabbable boss = CreateRobot(RobotRole.Boss, out _, out Rigidbody2D body, out SimplePuppetBinder binder);
         RobotStateController state = boss.gameObject.AddComponent<RobotStateController>();
 
-        Assert.IsTrue(state.KeepsPoseWhenDown);
+        Assert.IsTrue(state.KeepsPoseWhenFainted);
         state.UpdateState(RobotState.Faint);
         state.ApplyEnemyFaintPose();
 
@@ -124,7 +124,7 @@ public class BossFixesTests {
         EnemyGrabbable worker = CreateRobot(RobotRole.Worker, out _, out Rigidbody2D body, out SimplePuppetBinder binder);
         RobotStateController state = worker.gameObject.AddComponent<RobotStateController>();
 
-        Assert.IsFalse(state.KeepsPoseWhenDown);
+        Assert.IsFalse(state.KeepsPoseWhenFainted);
         state.UpdateState(RobotState.Faint);
         state.ApplyEnemyFaintPose();
 

@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Places the cube collector drawing (panel and tray) at <see cref="SceneDepth.CollectorTrayOffset"/> in front of
-/// the room wall when the game starts: in front of the robots, behind the player (A_Corriger 26). The depth is
+/// the room wall when the game starts: far back, behind the robots and the boss. The depth is
 /// set from the wall, so it does not depend on where each room placed the collector.
 /// See Docs/Rendering_Depth_Convention.md.
 /// </summary>

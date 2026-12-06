@@ -5,7 +5,8 @@ using UnityEngine;
 
 /// <summary>
 /// Point 36 of Docs/A_Corriger.md: the Boss and the Evil Boss share one ragdoll rule.
-/// Neither goes ragdoll (grabbed, fainted, dead) until every factory robot is saved; then both do.
+/// Neither goes ragdoll (grabbed, fainted) until every factory robot is saved; then both do.
+/// Death is not covered: a dead boss always goes ragdoll.
 /// </summary>
 public class BossRagdollRuleTests {
     public enum BossKind {
@@ -136,13 +137,13 @@ public class BossRagdollRuleTests {
 
     [TestCase(BossKind.Boss)]
     [TestCase(BossKind.EvilBoss)]
-    public void Death_NotAllSaved_KeepsPose(BossKind kind) {
+    public void Death_NotAllSaved_StillGoesRagdoll(BossKind kind) {
         RobotStateController boss = CreateBoss(kind, out Rigidbody2D body, out SimplePuppetBinder binder);
 
         boss.UpdateState(RobotState.Dead);
 
-        Assert.IsTrue(binder.enabled, kind + " must die standing.");
-        Assert.IsTrue(IsRotationFrozen(body));
+        Assert.IsFalse(binder.enabled, kind + " must not die standing: the no-ragdoll rule is for grab and faint only.");
+        Assert.IsFalse(IsRotationFrozen(body));
     }
 
     [TestCase(BossKind.Boss)]

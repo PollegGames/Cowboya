@@ -149,6 +149,41 @@ public class GearEconomyTests {
     }
 
     [Test]
+    public void Gear_AtThePlayersFeet_IsCollectedWithoutCrouching() {
+        GearPickup gear = NewGear(out Transform player);
+        PlayerRunStats stats = NewRunStats();
+        gear.SetRunStatsOverride(stats);
+        // Standing body is ~3.4 units above the floor: out of the 2.5 magnet, inside the leg zone.
+        player.position = new Vector3(0.4f, 3.4f, 0f);
+
+        Assert.IsTrue(gear.Tick(0.05f));
+        Assert.AreEqual(1, stats.Gears);
+    }
+
+    [Test]
+    public void Gear_OnTheFloorTooFarToTheSide_IsNotCollected() {
+        GearPickup gear = NewGear(out Transform player);
+        PlayerRunStats stats = NewRunStats();
+        gear.SetRunStatsOverride(stats);
+        player.position = new Vector3(1.5f, 3.4f, 0f);
+
+        for (int i = 0; i < 20; i++)
+            gear.Tick(0.05f);
+
+        Assert.IsFalse(gear.IsCollected);
+        Assert.AreEqual(0, stats.Gears);
+    }
+
+    [Test]
+    public void LegZone_IsANarrowBandUnderTheBody() {
+        Vector2 body = new Vector2(0f, 3.4f);
+        Assert.IsTrue(GearPickup.IsInLegZone(new Vector2(0.7f, 0f), body, 0.75f, 3.8f));
+        Assert.IsFalse(GearPickup.IsInLegZone(new Vector2(0.8f, 0f), body, 0.75f, 3.8f), "Too far to the side.");
+        Assert.IsFalse(GearPickup.IsInLegZone(new Vector2(0f, 4f), body, 0.75f, 3.8f), "Above the body.");
+        Assert.IsFalse(GearPickup.IsInLegZone(new Vector2(0f, -0.5f), body, 0.75f, 3.8f), "Below the floor margin.");
+    }
+
+    [Test]
     public void RunStats_GearsAddSpendAndReset() {
         PlayerRunStats stats = NewRunStats();
         int changes = 0;

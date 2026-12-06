@@ -3,6 +3,8 @@ using UnityEngine;
 /// <summary>
 /// Gear dropped by a killed robot. It falls, then flies to the player once they are within
 /// <see cref="MagnetRadius"/> and is added to <see cref="PlayerRunStats.Gears"/> on contact.
+/// A gear inside the leg zone (a narrow band under the body, down to the feet) is collected at once,
+/// so the player does not have to crouch to pick up a gear lying at their feet.
 /// No button press: collection is automatic.
 /// </summary>
 public class GearPickup : MonoBehaviour {
@@ -16,6 +18,11 @@ public class GearPickup : MonoBehaviour {
     private float magnetSpeed = 9f;
     [SerializeField, Min(0f), Tooltip("Seconds after spawning before the magnet works, so the drop is visible.")]
     private float magnetDelay = 0.4f;
+    [SerializeField, Min(0f), Tooltip("Half width of the leg zone around the body (horizontal reach of the legs).")]
+    private float legZoneHalfWidth = 0.75f;
+    [SerializeField, Min(0f), Tooltip("Depth of the leg zone under the body: covers the legs down to the floor "
+        + "(the player's feet are about 3.4 units under the body).")]
+    private float legZoneDepth = 3.8f;
     [SerializeField, Min(0.05f), Tooltip("Seconds between two searches for the player while none is known.")]
     private float playerSearchInterval = 0.5f;
 
@@ -30,6 +37,8 @@ public class GearPickup : MonoBehaviour {
     public int Value => value;
     public float MagnetRadius => magnetRadius;
     public float CollectRadius => collectRadius;
+    public float LegZoneHalfWidth => legZoneHalfWidth;
+    public float LegZoneDepth => legZoneDepth;
     public bool IsAttracted => attracted;
     public bool IsCollected => collected;
 
@@ -40,6 +49,21 @@ public class GearPickup : MonoBehaviour {
         collectRadius = Mathf.Max(0f, collect);
         magnetSpeed = Mathf.Max(0f, speed);
         magnetDelay = Mathf.Max(0f, delay);
+    }
+
+    /// <summary>Sets the leg zone: half width around the body and depth under it.</summary>
+    public void ConfigureLegZone(float halfWidth, float depth) {
+        legZoneHalfWidth = Mathf.Max(0f, halfWidth);
+        legZoneDepth = Mathf.Max(0f, depth);
+    }
+
+    /// <summary>
+    /// True when <paramref name="gearPosition"/> is in the leg zone of a body at <paramref name="bodyPosition"/>:
+    /// at most <paramref name="halfWidth"/> to the side and between the body and <paramref name="depth"/> under it.
+    /// </summary>
+    public static bool IsInLegZone(Vector2 gearPosition, Vector2 bodyPosition, float halfWidth, float depth) {
+        Vector2 offset = gearPosition - bodyPosition;
+        return Mathf.Abs(offset.x) <= halfWidth && offset.y <= 0f && offset.y >= -depth;
     }
 
     /// <summary>Uses this transform as the player instead of searching the scene. Used by tests.</summary>
@@ -75,6 +99,11 @@ public class GearPickup : MonoBehaviour {
 
         Vector2 position = transform.position;
         Vector2 playerPosition = player.position;
+        if (IsInLegZone(position, playerPosition, legZoneHalfWidth, legZoneDepth)) {
+            Collect();
+            return true;
+        }
+
         float distance = Vector2.Distance(position, playerPosition);
 
         if (!attracted && distance <= magnetRadius)

@@ -72,7 +72,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     /// </summary>
     public void ReapplyDeathState() {
         if (CurrentState == RobotState.Dead)
-            ApplyEnemyDeathState(KeepsPoseWhenDown);
+            ApplyEnemyDeathState();
     }
 
     private void Awake()
@@ -250,11 +250,9 @@ public class RobotStateController : MonoBehaviour, IPooledObject
 
         if (newState == RobotState.Dead)
         {
-            bool keepPose = KeepsPoseWhenDown;
-            ApplyEnemyDeathState(keepPose);
+            ApplyEnemyDeathState();
             OnStateChanged?.Invoke(newState);
-            if (!keepPose)
-                jointBreaker?.BreakAll();
+            jointBreaker?.BreakAll();
             ReportDeathOnce();
         }
         else
@@ -284,11 +282,9 @@ public class RobotStateController : MonoBehaviour, IPooledObject
             CurrentState = RobotState.Dead;
             deathReported = true;
             savedReported = false;
-            bool keepPose = KeepsPoseWhenDown;
-            ApplyEnemyDeathState(keepPose);
+            ApplyEnemyDeathState();
             OnStateChanged?.Invoke(RobotState.Dead);
-            if (!keepPose)
-                jointBreaker?.BreakAll();
+            jointBreaker?.BreakAll();
         }
     }
 
@@ -358,7 +354,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         OnAnyRobotSaved?.Invoke(this);
     }
 
-    private void ApplyEnemyDeathState(bool keepPose)
+    private void ApplyEnemyDeathState()
     {
         if (IsPlayerRobot())
             return;
@@ -368,10 +364,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         collectorBody?.StopAllActuators();
         attackController?.StopAttacking();
 
-        // A boss dies standing, in its current pose, unless every factory robot is saved (BossRagdollRule).
-        if (keepPose)
-            return;
-
+        // Every robot, bosses included, goes ragdoll when it dies. BossRagdollRule only covers faint and grab.
         SetPuppetBindersEnabled(false);
         ReleaseRotationConstraints();
     }
@@ -389,7 +382,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         attackController?.StopAttacking();
 
         // A boss powers down standing, in its current pose, unless every factory robot is saved (BossRagdollRule).
-        if (KeepsPoseWhenDown)
+        if (KeepsPoseWhenFainted)
             return;
 
         SetPuppetBindersEnabled(false);
@@ -397,24 +390,23 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     }
 
     /// <summary>
-    /// True for the Boss and the Evil Boss while some factory robot is still to save: fainted or dead,
+    /// True for the Boss and the Evil Boss while some factory robot is still to save: fainted,
     /// they keep their puppet pose instead of going limp (see <see cref="BossRagdollRule"/>).
+    /// Death is not concerned: a dead boss always goes ragdoll.
     /// </summary>
-    public bool KeepsPoseWhenDown => BossRagdollRule.KeepsPose(this);
+    public bool KeepsPoseWhenFainted => BossRagdollRule.KeepsPose(this);
 
     /// <summary>
-    /// Drops a fainted or dead robot that kept its pose into ragdoll (a dead one also breaks apart).
+    /// Drops a fainted boss that kept its pose into ragdoll.
     /// Called by <see cref="BossRagdollRule"/> once every factory robot is saved.
     /// </summary>
     public void ReleaseBossIntoRagdoll()
     {
-        if (IsPlayerRobot() || CurrentState == RobotState.Alive)
+        if (IsPlayerRobot() || CurrentState != RobotState.Faint)
             return;
 
         SetPuppetBindersEnabled(false);
         ReleaseRotationConstraints();
-        if (CurrentState == RobotState.Dead)
-            jointBreaker?.BreakAll();
     }
 
     private void RestoreEnemyAliveState()

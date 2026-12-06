@@ -4,8 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// The one ragdoll rule shared by the Boss and the Evil Boss (Docs/A_Corriger.md, point 36).
-/// A boss never goes ragdoll (grabbed, fainted or dead) and keeps its puppet pose instead,
+/// A boss never goes ragdoll when grabbed or fainted and keeps its puppet pose instead,
 /// except once every robot of the factory has been saved: then both bosses go ragdoll.
+/// Death is NOT covered: a dead boss always goes ragdoll and breaks apart like any robot.
 /// The Evil Boss differs from the Boss only by its strength, never by this rule.
 /// </summary>
 public static class BossRagdollRule {
@@ -99,7 +100,7 @@ public static class BossRagdollRule {
     }
 
     /// <summary>
-    /// Once every factory robot is saved, drops the bosses that are already fainted or dead
+    /// Once every factory robot is saved, drops the bosses that are already fainted
     /// (they powered down standing) into ragdoll. Does nothing before that.
     /// </summary>
     public static void RefreshDownedBosses() {
@@ -111,7 +112,7 @@ public static class BossRagdollRule {
             UnityEngine.Object.FindObjectsByType<RobotStateController>(FindObjectsSortMode.None);
         for (int i = 0; i < robots.Length; i++) {
             RobotStateController robot = robots[i];
-            if (robot == null || robot.CurrentState == RobotState.Alive || !IsBoss(robot)) {
+            if (robot == null || robot.CurrentState != RobotState.Faint || !IsBoss(robot)) {
                 continue;
             }
 

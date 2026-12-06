@@ -11,6 +11,9 @@ public class CubeConveyorController : MonoBehaviour
     [Tooltip("Warped mesh showing the drawn belt (WarpMeshXYSkew). The carried cube travels on the undeformed belt "
         + "and is shown where the drawing under it has moved. Empty: no warp, the cube moves in a straight line.")]
     [SerializeField] private MeshFilter beltSurface;
+    [Tooltip("Carries the cubes between the belt and the machines in front of it (SceneDepth.ConveyorCubeOffset), "
+        + "so the belt and its cubes pass behind the Worker machine. Off: cubes ride at actor depth, in front.")]
+    [SerializeField] private bool carryCubesBehindMachines = true;
 
     private CubePickup currentCube;
     private bool midpointActivated = false;
@@ -92,9 +95,9 @@ public class CubeConveyorController : MonoBehaviour
         if (currentCube == null)
             return;
 
-        // On the authored spawn place, at the actor depth the spawner chose.
+        // On the authored spawn place, behind the machines (or at the actor depth the spawner chose).
         Vector3 restPosition = SpawnRestPosition;
-        restPosition.z = currentCube.transform.position.z;
+        restPosition.z = ResolveBeltCubeZ(currentCube.transform.position.z);
         PutOnBelt(currentCube, restPosition);
         isPaused = false;
         currentCube.OnGrabbed += HandleCubeGrabbed;
@@ -184,6 +187,7 @@ public class CubeConveyorController : MonoBehaviour
             rb.bodyType = RigidbodyType2D.Dynamic;
 
         currentCube.transform.SetParent(null);
+        BringToActorDepth(currentCube);
         ClearCurrentCube();
     }
 
@@ -210,6 +214,29 @@ public class CubeConveyorController : MonoBehaviour
         Vector3 shown = beltSampler != null ? beltSampler.Deform(cubeRestPosition) : cubeRestPosition;
         shown.z = cubeRestPosition.z;
         currentCube.transform.position = shown;
+    }
+
+    /// <summary>
+    /// Depth of a cube riding the belt: <see cref="SceneDepth.ConveyorCubeOffset"/> in front of the room wall,
+    /// behind the machines. Outside a room (or with the option off) the spawner's depth is kept.
+    /// </summary>
+    private float ResolveBeltCubeZ(float spawnedZ)
+    {
+        if (!carryCubesBehindMachines || !SceneDepth.TryGetRoomWallZ(transform, out float wallZ))
+            return spawnedZ;
+
+        return SceneDepth.InFrontOf(wallZ, SceneDepth.ConveyorCubeOffset);
+    }
+
+    /// <summary>A cube leaving the belt loose goes back in front of the machines (actor depth).</summary>
+    private void BringToActorDepth(CubePickup cube)
+    {
+        if (!carryCubesBehindMachines || !SceneDepth.TryGetRoomWallZ(transform, out float wallZ))
+            return;
+
+        Vector3 position = cube.transform.position;
+        cube.transform.position = new Vector3(position.x, position.y,
+            SceneDepth.InFrontOf(wallZ, SceneDepth.ActorOffsetFromWall));
     }
 
     private static void DestroyCube(CubePickup cube)

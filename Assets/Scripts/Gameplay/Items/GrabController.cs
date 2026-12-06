@@ -61,6 +61,8 @@ public class CowboyGrabController : MonoBehaviour
     private readonly ArmGrabState leftGrab = new ArmGrabState();
     private readonly ArmGrabState rightGrab = new ArmGrabState();
     private readonly List<HeldDepthEntry> heldDepthEntries = new List<HeldDepthEntry>();
+    private bool isPlayerResolved;
+    private bool isPlayerController;
 
     /// <summary>
     /// World depth (z) of the hands. Held objects are brought to this depth.
@@ -538,6 +540,10 @@ public class CowboyGrabController : MonoBehaviour
             if (!grabbable.CanBeGrabbed(currentInventory))
                 continue;
 
+            // The player cannot take some objects inside a NoGrabZone (cubes on the Worker machine).
+            if (IsPlayerController() && NoGrabZone.IsGrabBlocked(grabbable))
+                continue;
+
             if (grabbable is IPriorityGrabTarget && distance <= switchPriorityRadius)
             {
                 if (distance < closestSwitchDistance)
@@ -569,6 +575,18 @@ public class CowboyGrabController : MonoBehaviour
         }
 
         return new GrabDetection { Grabbable = closestOther, SourceCollider = closestOtherCollider };
+    }
+
+    /// <summary>NoGrabZones only apply to the player's hands, not to the boss using the same controller.</summary>
+    private bool IsPlayerController()
+    {
+        if (!isPlayerResolved)
+        {
+            isPlayerController = GetComponentInParent<PlayerMovementController>() != null;
+            isPlayerResolved = true;
+        }
+
+        return isPlayerController;
     }
 
     private static PickupType? ResolvePickupSlot(IGrabbable grabbable)
