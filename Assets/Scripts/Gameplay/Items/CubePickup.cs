@@ -71,6 +71,9 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     private bool fullKinematicContactsBeforeCarry;
     private Transform pendingDetachParent;
 
+    /// <summary>True while a hand or a carrier (player, robot) holds this cube.</summary>
+    public bool IsHeld => attached;
+
     public event Action<CubePickup> OnGrabbed;
     public event Action<CubePickup> OnReleased;
     private SpriteRenderer[] spriteRenderers;

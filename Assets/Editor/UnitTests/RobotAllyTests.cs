@@ -211,7 +211,8 @@ public class RobotAllyTests {
         AllyIntent intent = ally.Think();
 
         Assert.AreNotEqual(AllyIntentKind.AttackHostile, intent.Kind);
-        Assert.IsNull(ally.CurrentTarget);
+        // The Guard may head for a powered machine anywhere in the level (shutdown order), never for a friend.
+        Assert.IsNotInstanceOf<RobotStateController>(ally.CurrentTarget);
     }
 
     [Test]

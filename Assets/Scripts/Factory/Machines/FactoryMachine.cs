@@ -10,7 +10,6 @@ public sealed class FactoryMachine : BaseMachine
 
     [Header("Conveyor Settings")]
     [SerializeField] private CubeConveyorController cubeConveyorController;
-    [SerializeField] private FactoryAlarmStatus factoryAlarmStatus;
     [Min(0f)]
     [SerializeField] private float spawnCooldown = 1f;
 
@@ -46,17 +45,21 @@ public sealed class FactoryMachine : BaseMachine
         SubscribeConveyorEvents();
     }
 
-    private void OnEnable() => SubscribeAlarmEvents();
+    // Workers always work (A_Corriger #37): production never depends on the factory alarm.
+    // It stops only when the machine is off, its worker is dead, or the worker is out of its slot.
+    private void OnEnable()
+    {
+        if (CanRun())
+            RefreshProduction();
+    }
 
     private void OnDisable()
     {
-        UnsubscribeAlarmEvents();
         HaltConveyor();
     }
 
     private void OnDestroy()
     {
-        UnsubscribeAlarmEvents();
         UnsubscribeCoreEvents();
         UnsubscribeConveyorEvents();
         UnsubscribeFromWorkerState();
@@ -276,18 +279,6 @@ public sealed class FactoryMachine : BaseMachine
             cubeConveyorController.OnCubeProcessed -= HandleCubeProcessed;
     }
 
-    private void SubscribeAlarmEvents()
-    {
-        if (factoryAlarmStatus != null)
-            factoryAlarmStatus.OnAlarmStateChanged += HandleAlarmChanged;
-    }
-
-    private void UnsubscribeAlarmEvents()
-    {
-        if (factoryAlarmStatus != null)
-            factoryAlarmStatus.OnAlarmStateChanged -= HandleAlarmChanged;
-    }
-
     private void HandlePoweredOn(BaseMachine _)
     {
         ApplyMaterial();
@@ -298,20 +289,6 @@ public sealed class FactoryMachine : BaseMachine
     {
         HaltConveyor();
         ResetWorkerTracking();
-    }
-
-    private void HandleAlarmChanged(AlarmState state)
-    {
-        if (!isOn)
-        {
-            HaltConveyor();
-            return;
-        }
-
-        if (state == AlarmState.Wanted)
-            RefreshProduction();
-        else
-            HaltConveyor();
     }
 
     private void HandleRobotAssigned(BaseMachine m)
