@@ -433,6 +433,14 @@ public class ArmTargetController : MonoBehaviour
             return;
         }
 
+        // Holding a machine control (power lever): the hand is hooked on its knob and only moves with it.
+        if (grabController != null && grabController.GetHeldObject(arm) is IHandLock handLock)
+        {
+            Vector2 lockPoint = handLock.DriveHandLock(targetTransform.position);
+            solverTarget.position = new Vector3(lockPoint.x, lockPoint.y, solverTarget.position.z);
+            return;
+        }
+
         if (state.DriveInput)
         {
             FollowTarget(solverTarget, targetTransform.position);

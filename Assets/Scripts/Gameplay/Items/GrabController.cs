@@ -190,6 +190,13 @@ public class CowboyGrabController : MonoBehaviour
             return;
         }
 
+        // A control fixed on a machine (power lever) stays in its machine: brought to the hand's depth,
+        // its knob would be drawn over the hand holding it.
+        if (item is IHandLock)
+        {
+            return;
+        }
+
         for (int i = 0; i < heldDepthEntries.Count; i++)
         {
             if (ReferenceEquals(heldDepthEntries[i].Item, item))
@@ -417,6 +424,15 @@ public class CowboyGrabController : MonoBehaviour
     public IGrabbable GetHeldObject(CowboyArmSide arm)
     {
         return HasHeldObject(arm) ? GetGrabState(arm).HeldObject : null;
+    }
+
+    /// <summary>
+    /// The hand-locked control (power lever) held by any arm, or null. While one is held, the hand stays on
+    /// it and the holder cannot walk away from it.
+    /// </summary>
+    public IHandLock GetHandLock()
+    {
+        return GetHeldObject(CowboyArmSide.Left) as IHandLock ?? GetHeldObject(CowboyArmSide.Right) as IHandLock;
     }
 
     public CowboyArmSide? GetHoldingArm()

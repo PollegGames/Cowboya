@@ -29,6 +29,12 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
     [SerializeField] private PlayerBrain playerBrain;
     [SerializeField] private Inventory inventory;
 
+    [Header("Hand Lock")]
+    [SerializeField, Tooltip("Grab controller of the puppet. Found in the children when empty.")]
+    private CowboyGrabController grabController;
+    [SerializeField, Min(0f), Tooltip("While the hand is hooked on a machine control (power lever), the body cannot go farther than this horizontal distance from it.")]
+    private float handLockReach = 0.9f;
+
     [Header("Faint Handling")]
     [SerializeField] private SimplePuppetBinder puppetBinder;
     [SerializeField] private List<Rigidbody2D> faintRigidbodies2D = new List<Rigidbody2D>();
@@ -62,6 +68,9 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
 
         if (puppetBinder == null)
             puppetBinder = GetComponent<SimplePuppetBinder>();
+
+        if (grabController == null)
+            grabController = GetComponentInChildren<CowboyGrabController>(true);
 
         input = inputSource as IPlayerInput;
         if (input == null)
@@ -110,11 +119,35 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
 
     private void HandleMovement()
     {
-        locomotion.HandleMovement(isCrouchingInput ? 0f : horizontalInput, flipped);
+        float move = isCrouchingInput ? 0f : horizontalInput;
+        IHandLock handLock = grabController != null ? grabController.GetHandLock() : null;
+        if (handLock != null)
+        {
+            float bodyX = bodyReference != null ? bodyReference.position.x : transform.position.x;
+            move = LimitMoveToHandLock(move, bodyX, handLock.HandLockPoint.x, handLockReach);
+        }
+
+        locomotion.HandleMovement(move, flipped);
+    }
+
+    /// <summary>
+    /// Horizontal input allowed while the hand is hooked on a control at <paramref name="lockX"/>: walking
+    /// toward it is free, walking away stops once the body is <paramref name="reach"/> from it.
+    /// </summary>
+    public static float LimitMoveToHandLock(float move, float bodyX, float lockX, float reach)
+    {
+        float offset = bodyX - lockX;
+        if (Mathf.Abs(offset) >= reach && move * offset > 0f)
+            return 0f;
+        return move;
     }
 
     private void HandleJump()
     {
+        // Hooked on a machine control: no jumping away from it.
+        if (grabController != null && grabController.GetHandLock() != null)
+            return;
+
         if (input != null && input.JumpDown && !isCrouchingInput
             && Mathf.Abs(horizontalInput) > DirectionDeadzone)
         {

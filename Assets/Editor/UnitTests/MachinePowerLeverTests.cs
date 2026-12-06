@@ -199,6 +199,55 @@ public class MachinePowerLeverTests
         Object.DestroyImmediate(off);
     }
 
+    [Test]
+    public void HandLock_HandStaysOnKnob_AndAimAlongRailMovesTheSlider()
+    {
+        FactoryMachine machine = CreateMachine();
+        MachinePowerLever lever = CreateLever(machine, out Transform handle);
+        lever.ConfigureSlide(new Vector3(0f, 0.5f, 0f), new Vector3(0f, -0.5f, 0f));
+        lever.SetLeverPosition(0f);
+
+        lever.OnGrab(lever.transform);
+        // First aim point is only the reference: no jump, the hand goes to the knob.
+        Vector2 point = lever.DriveHandLock(new Vector2(3f, 0f));
+        Assert.AreEqual(0f, lever.Position);
+        Assert.AreEqual((Vector2)handle.position, point);
+
+        // Aim moves down by the whole rail: knob at the bottom, machine OFF, hand still on the knob.
+        point = lever.DriveHandLock(new Vector2(3f, -1f));
+        Assert.AreEqual(1f, lever.Position, 0.001f);
+        Assert.IsFalse(machine.IsOn);
+        Assert.AreEqual(-0.5f, point.y, 0.001f);
+        Assert.AreEqual(handle.position.x, point.x, 0.001f, "The hand stays on the rail, not on the aim.");
+
+        // Hand reports are ignored while hand-locked (the knob does not follow the physical hand).
+        lever.OnAttract(new Vector2(0f, 10f));
+        Assert.AreEqual(1f, lever.Position, 0.001f);
+
+        lever.OnRelease(Vector2.zero);
+        Assert.IsFalse(lever.IsHeld);
+    }
+
+    [Test]
+    public void HandLock_GrabbedLever_KeepsItsDepthInTheMachine()
+    {
+        Assert.IsTrue(typeof(IHandLock).IsAssignableFrom(typeof(MachinePowerLever)),
+            "The lever is hand-locked, so the grab controller leaves it at its machine depth.");
+    }
+
+    [Test]
+    public void LimitMoveToHandLock_BlocksWalkingAway_AllowsComingBack()
+    {
+        // Body right of the knob, at the reach limit.
+        Assert.AreEqual(0f, PlayerMovementController.LimitMoveToHandLock(1f, 1f, 0f, 0.9f));
+        Assert.AreEqual(-1f, PlayerMovementController.LimitMoveToHandLock(-1f, 1f, 0f, 0.9f));
+        // Body left of the knob, at the reach limit.
+        Assert.AreEqual(0f, PlayerMovementController.LimitMoveToHandLock(-1f, -1f, 0f, 0.9f));
+        Assert.AreEqual(1f, PlayerMovementController.LimitMoveToHandLock(1f, -1f, 0f, 0.9f));
+        // Within reach: free.
+        Assert.AreEqual(1f, PlayerMovementController.LimitMoveToHandLock(1f, 0.3f, 0f, 0.9f));
+    }
+
     private FactoryMachine CreateMachine()
     {
         var machineObject = new GameObject("WorkingDesk");

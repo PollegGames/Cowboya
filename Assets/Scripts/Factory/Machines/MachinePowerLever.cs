@@ -11,7 +11,7 @@ using UnityEngine;
 /// Put it on an object with a trigger Collider2D on a layer the player can grab.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
-public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrabTarget
+public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrabTarget, IHandLock
 {
     /// <summary>How the handle shows the lever position.</summary>
     public enum LeverMotion
@@ -54,6 +54,9 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
     private bool hasGrabReference;
     private float grabStartHandY;
     private float grabStartPosition;
+    private bool handLocked;
+    private bool hasAimReference;
+    private float aimStartTravel;
     private Collider2D pusher;
     private float pusherLastY;
     private BaseMachine boundMachine;
@@ -161,11 +164,14 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
         grabStartPosition = position;
         // The hand is reported through OnAttract: take the reference there to avoid a jump.
         hasGrabReference = false;
+        handLocked = false;
+        hasAimReference = false;
     }
 
     public void OnAttract(Vector2 attractPoint)
     {
-        if (!isHeld)
+        // A player arm drives the lever through DriveHandLock: the hand is pinned on the knob.
+        if (!isHeld || handLocked)
             return;
 
         if (!hasGrabReference)
@@ -183,6 +189,55 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
         _ = throwForce;
         isHeld = false;
         hasGrabReference = false;
+        handLocked = false;
+        hasAimReference = false;
+    }
+
+    // ---- IHandLock (the hand stays hooked on the knob) ----
+
+    /// <summary>World position of the knob (slider) or of the handle pivot (rotating lever).</summary>
+    public Vector2 HandLockPoint => handle != null ? (Vector2)handle.position : (Vector2)transform.position;
+
+    /// <summary>
+    /// Moves the lever by the aim movement along its travel since the grab (no jump at the grab) and
+    /// returns the knob position, where the holding hand stays.
+    /// </summary>
+    public Vector2 DriveHandLock(Vector2 aimPoint)
+    {
+        if (!isHeld)
+            return HandLockPoint;
+
+        handLocked = true;
+        float travel = AimTravel(aimPoint);
+        if (!hasAimReference)
+        {
+            hasAimReference = true;
+            aimStartTravel = travel;
+            grabStartPosition = position;
+            return HandLockPoint;
+        }
+
+        SetLeverPosition(grabStartPosition + (travel - aimStartTravel));
+        return HandLockPoint;
+    }
+
+    /// <summary>
+    /// Lever travel (0 up .. 1 down) matching <paramref name="aimPoint"/>: its projection on the slider rail,
+    /// or its height over the throw distance for a rotating lever.
+    /// </summary>
+    private float AimTravel(Vector2 aimPoint)
+    {
+        if (motion == LeverMotion.Slide && handle != null && handle.parent != null)
+        {
+            Vector2 up = handle.parent.TransformPoint(upLocalPosition);
+            Vector2 down = handle.parent.TransformPoint(downLocalPosition);
+            Vector2 rail = down - up;
+            float lengthSq = rail.sqrMagnitude;
+            if (lengthSq > 0.000001f)
+                return Vector2.Dot(aimPoint - up, rail) / lengthSq;
+        }
+
+        return -aimPoint.y / throwDistance;
     }
 
     // ---- Touch (hand pushes the lever) ----
