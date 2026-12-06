@@ -43,6 +43,14 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         + "so a collector left at the wall depth is hidden by the room. See Docs/Rendering_Depth_Convention.md.")]
     [SerializeField, Min(0f)] private float collectorDepthOffset = SceneDepth.ActorOffsetFromWall;
 
+    [Header("Unreachable Corpses")]
+    [Tooltip("Failed missions (flight fault, abort, recall) on one corpse before the machine sets it aside.")]
+    [SerializeField, Min(1)] private int maxFailedAttemptsPerTarget = 2;
+    [Tooltip("Seconds a set-aside corpse waits before the machine tries it once more.")]
+    [SerializeField, Min(0f)] private float unreachableTargetRetryDelay = 30f;
+    [Tooltip("A set-aside corpse that moved this far since its last failure is tried again at once.")]
+    [SerializeField, Min(0.01f)] private float unreachableTargetMovedDistance = 1.5f;
+
     [Header("Panels")]
     [SerializeField] private Transform topPanel;
     [FormerlySerializedAs("backgroundPanel")]
@@ -60,6 +68,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
     private readonly HashSet<RobotStateController> detectedDeadRobots = new();
     private readonly List<DeadRobotCollectable> queuedTargets = new();
     private readonly HashSet<int> queuedTargetIds = new();
+    private CollectorTargetRetryPolicy retryPolicy;
     private Vector3 topClosedLocalPosition;
     private Vector3 topClosedLocalScale;
     private Vector3 bottomClosedLocalPosition;
@@ -91,6 +100,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
 
     public bool IsCycling => isCycling;
     public int QueuedTargetCount => queuedTargets.Count;
+    public CollectorTargetRetryPolicy RetryPolicy => retryPolicy ??= CreateRetryPolicy();
     public CollectorMissionAssignment PendingMission => pendingMission;
     public CollectorMissionAssignment ActiveMission => activeMission;
     public GameObject ActiveCollector => activeCollector;
@@ -144,6 +154,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         }
 
         detectedDeadRobots.Clear();
+        retryPolicy?.Clear();
         queuedTargets.Clear();
         queuedTargetIds.Clear();
         cycleRequested = false;
@@ -243,7 +254,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         SortQueuedTargets();
         for (int i = 0; i < queuedTargets.Count; i++) {
             DeadRobotCollectable target = queuedTargets[i];
-            if (target == null)
+            if (target == null || IsTargetParked(target))
                 continue;
 
             int missionId = nextMissionId + 1;
@@ -610,9 +621,12 @@ public class SpawnRobotCollectorController : MonoBehaviour {
             completedTarget = assignment.Target.CompleteCollection(assignment.Claim);
 
         if (completedTarget) {
+            RetryPolicy.Forget(assignment.Target.GetInstanceID());
             GameObject corpseRoot = assignment.Target.gameObject;
             ReleaseCompletedTarget(corpseRoot);
         } else {
+            if (aborting)
+                RecordFailedMission(assignment, "abort_intake");
             ReleaseOrRequeueAssignment(assignment, requeue: true);
         }
 
@@ -620,7 +634,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         ReleaseCollectorInstance(collector, lifecycle, aborting ? "abort_intake" : "collection_complete");
         finalizingMission = false;
         waitForCollectorToClearIntake = false;
-        cycleRequested = queuedTargets.Count > 0;
+        cycleRequested = HasDispatchableQueuedTarget();
 
         if (!isCycling)
             TryDispatchNextMission();
@@ -635,7 +649,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         ReleaseOrRequeueAssignment(assignment, requeue: true);
         ClearActiveReferences();
         waitForCollectorToClearIntake = false;
-        cycleRequested = queuedTargets.Count > 0;
+        cycleRequested = HasDispatchableQueuedTarget();
 
         if (!isCycling)
             TryDispatchNextMission();
@@ -646,6 +660,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
             return;
 
         Debug.LogWarning($"Collector mission {activeMission.MissionId} was recalled: {reason}.", this);
+        RecordFailedMission(activeMission, reason);
         ReleaseActiveCollectorWithoutCompleting(reason, requeueTarget: true);
     }
 
@@ -664,7 +679,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         ReleaseCollectorInstance(collector, lifecycle, reason);
         finalizingMission = false;
         waitForCollectorToClearIntake = false;
-        cycleRequested = queuedTargets.Count > 0;
+        cycleRequested = HasDispatchableQueuedTarget();
 
         if (!isCycling && !shuttingDown)
             TryDispatchNextMission();
@@ -812,6 +827,49 @@ public class SpawnRobotCollectorController : MonoBehaviour {
             if (queuedTargets[i] != null)
                 queuedTargetIds.Add(queuedTargets[i].GetInstanceID());
         }
+    }
+
+    private CollectorTargetRetryPolicy CreateRetryPolicy() {
+        return new CollectorTargetRetryPolicy(
+            maxFailedAttemptsPerTarget,
+            unreachableTargetRetryDelay,
+            unreachableTargetMovedDistance);
+    }
+
+    private bool IsTargetParked(DeadRobotCollectable target) {
+        return target != null && RetryPolicy.IsParked(
+            target.GetInstanceID(),
+            target.TargetGeneration,
+            GetCandidateCenter(target),
+            Time.time);
+    }
+
+    private bool HasDispatchableQueuedTarget() {
+        for (int i = 0; i < queuedTargets.Count; i++) {
+            if (queuedTargets[i] != null && !IsTargetParked(queuedTargets[i]))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Counts one failed mission on the corpse; after too many it is set aside so the
+    /// machine stops relaunching a Collector that cannot reach it.
+    /// </summary>
+    private void RecordFailedMission(CollectorMissionAssignment assignment, string reason) {
+        DeadRobotCollectable target = assignment?.Target;
+        if (target == null)
+            return;
+
+        int targetId = target.GetInstanceID();
+        int generation = target.TargetGeneration;
+        bool parked = RetryPolicy.RegisterFailure(targetId, generation, GetCandidateCenter(target), Time.time);
+        Debug.Log(
+            $"[CollectorRetry] machine={name} target={target.name} mission={assignment.MissionId} "
+            + $"reason={reason} failedAttempts={RetryPolicy.GetFailedAttempts(targetId, generation)} "
+            + $"parked={parked}" + (parked ? $" retryIn={RetryPolicy.RetryDelay:0.#}s" : string.Empty),
+            this);
     }
 
     private void SortQueuedTargets() {
