@@ -35,6 +35,9 @@ public sealed class GarageCubeStorage : MonoBehaviour
     public const int Capacity = 9;
 
     [SerializeField] private Transform[] slots = new Transform[Capacity];
+    [Tooltip("Warped drawing of the garage (WarpMeshXYSkew). The slots, and the cubes stored in them, stay glued "
+        + "to it while it moves with the player. Empty: the warped surface found under each slot (the garage Background).")]
+    [SerializeField] private MeshFilter slotSurface;
 
     private readonly WhiteCubeCargo[] contents = new WhiteCubeCargo[Capacity];
     private readonly Dictionary<int, GarageSlotReservation> reservations = new Dictionary<int, GarageSlotReservation>();
@@ -62,6 +65,49 @@ public sealed class GarageCubeStorage : MonoBehaviour
     public IReadOnlyList<Transform> Slots => slots;
 
     private void Awake() => ResolveSlots();
+
+    private void Start() => GlueSlotsToSurface();
+
+    /// <summary>
+    /// Glues every slot to the warped garage drawing under it (WarpSurfaceFollower), at the place it occupies
+    /// now, so the stored cubes move with the drawing instead of staying where the undeformed garage was.
+    /// Slots already glued keep their binding. Returns how many slots follow a surface.
+    /// </summary>
+    public int GlueSlotsToSurface()
+    {
+        ResolveSlots();
+        int glued = 0;
+        for (int i = 0; i < Capacity; i++)
+        {
+            Transform slot = slots[i];
+            if (slot == null)
+                continue;
+
+            WarpSurfaceFollower follower = slot.GetComponent<WarpSurfaceFollower>();
+            if (follower != null && follower.Surface != null)
+            {
+                glued++;
+                continue;
+            }
+
+            MeshFilter surface = slotSurface != null ? slotSurface : WarpSurfaceBinding.FindSurface(slot);
+            if (surface == null)
+                continue;
+
+            if (follower == null)
+                follower = slot.gameObject.AddComponent<WarpSurfaceFollower>();
+            if (!WarpSurfaceBinding.TryBindToRest(follower, surface))
+                continue;
+
+            // A slot moved by MoveWithPlayerPosition as well would fight the follower every frame.
+            MoveWithPlayerPosition mover = slot.GetComponent<MoveWithPlayerPosition>();
+            if (mover != null)
+                mover.enabled = false;
+            glued++;
+        }
+
+        return glued;
+    }
 
     private void OnEnable()
     {

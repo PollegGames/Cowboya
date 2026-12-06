@@ -4484,6 +4484,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2287464628552552663, guid: d570f9bc4e7974a4c9ff3703b57b96ae, type: 3}
+      propertyPath: beltSurface
+      value: 
+      objectReference: {fileID: 8079070534590127782}
     - target: {fileID: 8050141362589384954, guid: d570f9bc4e7974a4c9ff3703b57b96ae, type: 3}
       propertyPath: m_Name
       value: CubeController
@@ -4505,6 +4509,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 6808190626639537920}
   m_SourcePrefab: {fileID: 100100000, guid: d570f9bc4e7974a4c9ff3703b57b96ae, type: 3}
+--- !u!33 &8079070534590127782 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: 7200897456640363171, guid: a9ab6eec5e875324394180d7fd22f277, type: 3}
+  m_PrefabInstance: {fileID: 1436689843638883333}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &3645896745555832412 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2287464628552552663, guid: d570f9bc4e7974a4c9ff3703b57b96ae, type: 3}
