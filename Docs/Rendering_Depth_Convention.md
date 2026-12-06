@@ -23,9 +23,9 @@ Les salles sont construites à plat (plan XZ local) puis tournées de -90° auto
 | Junks (panneaux posés contre le mur) | 0,0005 | `SceneDepth.BackPropOffset`, appliqué par `JunkPickup` |
 | Décors du mur | 0,001 à 0,005 | trappe du collecteur de robots (`SpawnRobotCollector`), alarme |
 | Prise murale, puis câble des machines | 0,006, puis 0,008 | `SceneDepth.SocketOffset` / `CableOffset`, comptés depuis le mur |
-| Machines | 0,01 à 0,25 | écrans de stats (0,02), machine Worker (0,03), collecteur de cubes (0,1), Rest et distributeur (0,2) |
+| Machines | 0,01 à 0,25 | écrans de stats (0,02), machine Worker (0,03), Rest et distributeur (0,2) |
 | Acteurs : robots, cubes | ≈ 0,35 | waypoints, `SceneDepth.ActorOffsetFromWall` |
-| Premier plan | > 0,35 | four (0,4), panneau de porte ouvert gauche (0,39) |
+| Premier plan | > 0,35 | four (0,4), collecteur de cubes (0,4 en jeu, `SceneDepth.CollectorTrayOffset`), panneau de porte ouvert gauche (0,39) |
 | Joueur | ≈ 1 | le puppet est 1 unité devant la racine du joueur |
 
 Toutes ces valeurs sont des constantes de `SceneDepth` (`Assets/Scripts/Misc/Visual/SceneDepth.cs`) ; ce qui
@@ -80,6 +80,12 @@ Règles :
     de la machine se plie entre les deux (`WarpCeilingPipe` ; hauteurs réglables dans l'inspecteur, en pixels).
 13. Ordre de tri des sprites : voir les bandes ci-dessus. Un sprite de décor ne dépasse pas 20 ; seuls les murs
     autour des salles (100) passent devant le joueur.
+14. Le **collecteur de cubes** (panneau et bac, `CubeCollectorBackground` des salles Start, CubeCollector et End)
+    est placé au démarrage à `SceneDepth.CollectorTrayOffset` (0,4) devant le mur par `CollectorTrayDepth` : un
+    Worker qui livre des cubes passe derrière le bac, le joueur (≈ 1) reste devant (A_Corriger 26). Pour renvoyer le
+    collecteur derrière les robots, il suffit de changer cette constante (moins de 0,35). Les valeurs des prefabs
+    (0,005 à 0,1, vues par l'audit) ne servent plus qu'en Edit Mode. Le collecteur de cubes de couleur du labo
+    (point 5 du lot 1) est une autre machine, non concernée.
 
 ## Outils
 

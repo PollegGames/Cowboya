@@ -30,6 +30,13 @@ public static class SceneDepth {
     /// </summary>
     public const float ActorOffsetFromWall = 0.35f;
 
+    /// <summary>
+    /// Cube collector (panel and tray, CubesCollector.png): in front of the robots (<see cref="ActorOffsetFromWall"/>),
+    /// so a Worker delivering cubes stands behind the tray, but far behind the player (about 1). The single value
+    /// to change to send the collector back behind the robots (A_Corriger 26). Applied by <see cref="CollectorTrayDepth"/>.
+    /// </summary>
+    public const float CollectorTrayOffset = 0.4f;
+
     /// <summary>Returns the world Z placed <paramref name="offset"/> units in front of <paramref name="wallZ"/>.</summary>
     public static float InFrontOf(float wallZ, float offset) {
         return wallZ - offset;

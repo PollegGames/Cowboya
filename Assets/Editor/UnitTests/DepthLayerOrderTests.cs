@@ -111,6 +111,25 @@ public class DepthLayerOrderTests {
         Assert.AreEqual(3f - SceneDepth.ActorOffsetFromWall, actorZ, 0.0001f, "Restored allies stand where robots walk.");
     }
 
+    [TestCase("ROOM_Start.prefab")]
+    [TestCase("ROOM_CubeCollector.prefab")]
+    [TestCase("ROOM_End.prefab")]
+    public void CubeCollector_IsInFrontOfTheRobots_ButBehindThePlayer(string roomName) {
+        Assert.Greater(SceneDepth.CollectorTrayOffset, SceneDepth.ActorOffsetFromWall, "Tray over the robots.");
+        Assert.Less(SceneDepth.CollectorTrayOffset, 1f, "Tray under the player (puppet 1 unit in front of the wall).");
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RoomFolder + roomName);
+        Assert.IsNotNull(prefab, roomName);
+        var room = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        created.Add(room);
+        CollectorTrayDepth tray = room.GetComponentInChildren<CollectorTrayDepth>(true);
+        Assert.IsNotNull(tray, $"{roomName}: the cube collector carries a CollectorTrayDepth.");
+        Assert.IsTrue(tray.Apply(), roomName);
+
+        float depth = room.transform.InverseTransformPoint(tray.Art.position).y;
+        Assert.AreEqual(SceneDepth.CollectorTrayOffset, depth, 0.0001f, $"{roomName}: collector drawing depth.");
+    }
+
     // ---------- 22. Junks against the wall ----------
 
     [Test]
