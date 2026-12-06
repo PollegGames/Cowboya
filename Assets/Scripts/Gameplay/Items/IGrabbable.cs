@@ -21,3 +21,12 @@ public interface IGrabControllerDetachReceiver
 {
     void OnDetachedFromGrabController();
 }
+
+/// <summary>
+/// Marks a machine control (power lever, power plug) that the hand picks before any loose object
+/// (cube, junk...) as long as it is within the controller's switch priority radius, so a cube left
+/// next to a machine is never grabbed by mistake when the player reaches for the switch.
+/// </summary>
+public interface IPriorityGrabTarget
+{
+}

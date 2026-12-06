@@ -5,7 +5,7 @@ using UnityEngine;
 /// layer) and every call goes to the cable. It carries no renderer, so the grab does not move it in depth:
 /// the cable places it and draws it.
 /// </summary>
-public sealed class MachinePowerPlug : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver {
+public sealed class MachinePowerPlug : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver, IPriorityGrabTarget {
     [SerializeField] private MachinePowerCable cable;
 
     public MachinePowerCable Cable => cable;

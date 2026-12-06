@@ -11,7 +11,7 @@ using UnityEngine;
 /// Put it on an object with a trigger Collider2D on a layer the player can grab.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
-public sealed class MachinePowerLever : MonoBehaviour, IGrabbable
+public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrabTarget
 {
     /// <summary>How the handle shows the lever position.</summary>
     public enum LeverMotion

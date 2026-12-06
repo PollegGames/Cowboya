@@ -23,6 +23,38 @@ public class GrabAndFaintFixesTests {
         created.Clear();
     }
 
+    // ---- #30: the machine switch wins over a cube left next to it ----
+
+    [Test]
+    public void Grab_MachineLeverNearTheHand_WinsOverACloserCube() {
+        CowboyGrabController controller = CreateGrabber(new Vector2(200f, 0f), out Transform hand);
+        CubePickup cube = CreateCube(hand.position + new Vector3(0.1f, 0f, 0f));
+        MachinePowerLever lever = CreateLever(hand.position + new Vector3(0f, 0.45f, 0f));
+
+        IGrabbable detected = Detect(controller, hand.position);
+
+        Assert.AreSame(lever, detected, "The cube on the conveyor must not be taken when the hand is on the switch.");
+        Assert.IsNotNull(cube);
+    }
+
+    [Test]
+    public void Grab_MachineLeverOutsideThePriorityRadius_LeavesTheCubeGrabbable() {
+        CowboyGrabController controller = CreateGrabber(new Vector2(220f, 0f), out Transform hand);
+        CubePickup cube = CreateCube(hand.position + new Vector3(0.1f, 0f, 0f));
+        CreateLever(hand.position + new Vector3(0f, 1.1f, 0f));
+
+        IGrabbable detected = Detect(controller, hand.position);
+
+        Assert.AreSame(cube, detected);
+    }
+
+    [Test]
+    public void MachineSwitches_ArePriorityGrabTargets() {
+        Assert.IsTrue(typeof(IPriorityGrabTarget).IsAssignableFrom(typeof(MachinePowerLever)));
+        Assert.IsTrue(typeof(IPriorityGrabTarget).IsAssignableFrom(typeof(MachinePowerPlug)));
+        Assert.IsFalse(typeof(IPriorityGrabTarget).IsAssignableFrom(typeof(CubePickup)));
+    }
+
     // ---- #31: the arms go limp in a faint and get their control back on waking up ----
 
     [Test]
