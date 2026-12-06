@@ -801,7 +801,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5905083826675959639}
-  - component: {fileID: 1119406189516854400}
   m_Layer: 0
   m_Name: LeftSpawnPoint
   m_TagString: Untagged
@@ -818,33 +817,12 @@ Transform:
   m_GameObject: {fileID: 6636217234959237922}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -22.74, y: 0, z: -1.03}
+  m_LocalPosition: {x: -15.6, y: 0, z: -1.03}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7047981207480481909}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1119406189516854400
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6636217234959237922}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe7569bc1246dcc4099ae7fc0a5bce21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Game::WarpSurfaceFollower
-  surface: {fileID: 7200897456640363171}
-  vertexA: 0
-  vertexB: 1
-  vertexC: 2
-  weights: {x: 0.5188952, y: 0.4679656, z: 0.013139161}
-  restSurfaceLocal: {x: -22.739998, y: 0.00000016226727, z: -1.0299995}
-  worldOffset: {x: -0.0000019073486, y: -0.00000047683716, z: 0.00000011920929}
-  localOffset: {x: -0.0000019073486, y: -0.00000016226727, z: -0.00000023841858}
-  offsetIsLocal: 1
 --- !u!1 &7069686736366392691
 GameObject:
   m_ObjectHideFlags: 0
@@ -885,7 +863,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3038969785016797802}
-  - component: {fileID: 771203414955244086}
   m_Layer: 0
   m_Name: RightSpawnPoint
   m_TagString: Untagged
@@ -902,30 +879,9 @@ Transform:
   m_GameObject: {fileID: 8944674386001698609}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 21.41, y: 0, z: -1.03}
+  m_LocalPosition: {x: 15.4, y: 0, z: -1.03}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7047981207480481909}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &771203414955244086
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8944674386001698609}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe7569bc1246dcc4099ae7fc0a5bce21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Game::WarpSurfaceFollower
-  surface: {fileID: 7200897456640363171}
-  vertexA: 16
-  vertexB: 19
-  vertexC: 18
-  weights: {x: 0.00059223175, y: 0.49360412, z: 0.50580364}
-  restSurfaceLocal: {x: 21.41, y: 0.00000016226724, z: -1.0299999}
-  worldOffset: {x: 0, y: -0.00000011920929, z: 0.00000011920929}
-  localOffset: {x: 0, y: -0.00000016226724, z: 0.00000011920929}
-  offsetIsLocal: 1
