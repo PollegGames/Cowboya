@@ -1,0 +1,159 @@
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// A_Corriger lot C (#29-31): what the player's hand grabs, and the arms during a faint.
+/// </summary>
+public class GrabAndFaintFixesTests {
+    private const string PlayerPrefabPath = "Assets/Resources/Prefabs/Robots/Player/Cowboy_Player.prefab";
+
+    private readonly List<GameObject> created = new List<GameObject>();
+
+    [TearDown]
+    public void TearDown() {
+        for (int i = created.Count - 1; i >= 0; i--) {
+            if (created[i] != null) {
+                Object.DestroyImmediate(created[i]);
+            }
+        }
+
+        created.Clear();
+    }
+
+    // ---- #31: the arms go limp in a faint and get their control back on waking up ----
+
+    [Test]
+    public void PlayerPrefab_FaintReleasesBothArms() {
+        GameObject player = InstantiatePlayer();
+        List<Rigidbody2D> faintBodies = GetFaintBodies(player);
+
+        foreach (Rigidbody2D armBody in GetArmBodies(player)) {
+            Assert.Contains(armBody, faintBodies, $"{armBody.name} must go limp in a faint.");
+        }
+    }
+
+    [Test]
+    public void PlayerFaint_UnfreezesTheArms_AndWakingUpRestoresThem() {
+        GameObject player = InstantiatePlayer();
+        PlayerMovementController movement = player.GetComponentInChildren<PlayerMovementController>(true);
+        List<Rigidbody2D> arms = GetArmBodies(player);
+        foreach (Rigidbody2D arm in arms) {
+            Assert.IsTrue(arm.freezeRotation, $"{arm.name}: driven by the puppet binder while awake.");
+        }
+
+        movement.Faint();
+        foreach (Rigidbody2D arm in arms) {
+            Assert.IsFalse(arm.freezeRotation, $"{arm.name}: limp during the faint.");
+        }
+
+        MethodInfo handleState = typeof(PlayerMovementController).GetMethod(
+            "HandleStateChange", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.IsNotNull(handleState);
+        handleState.Invoke(movement, new object[] { RobotState.Alive });
+
+        foreach (Rigidbody2D arm in arms) {
+            Assert.IsTrue(arm.freezeRotation, $"{arm.name}: back under control after waking up.");
+        }
+    }
+
+    // ---- helpers ----
+
+    private GameObject InstantiatePlayer() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        Assert.IsNotNull(prefab);
+        GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        created.Add(player);
+        return player;
+    }
+
+    private static List<Rigidbody2D> GetFaintBodies(GameObject player) {
+        PlayerMovementController movement = player.GetComponentInChildren<PlayerMovementController>(true);
+        Assert.IsNotNull(movement);
+        var serialized = new SerializedObject(movement);
+        SerializedProperty list = serialized.FindProperty("faintRigidbodies2D");
+        var bodies = new List<Rigidbody2D>();
+        for (int i = 0; i < list.arraySize; i++) {
+            bodies.Add(list.GetArrayElementAtIndex(i).objectReferenceValue as Rigidbody2D);
+        }
+
+        return bodies;
+    }
+
+    /// <summary>Forearm and upper arm bodies of both hands (the grab anchors sit on the forearm).</summary>
+    private static List<Rigidbody2D> GetArmBodies(GameObject player) {
+        CowboyGrabController grab = player.GetComponentInChildren<CowboyGrabController>(true);
+        Assert.IsNotNull(grab);
+        var serialized = new SerializedObject(grab);
+        var arms = new List<Rigidbody2D>();
+        foreach (string anchorName in new[] { "leftHandGrabAnchor", "rightHandGrabAnchor" }) {
+            var anchor = serialized.FindProperty(anchorName).objectReferenceValue as Transform;
+            Assert.IsNotNull(anchor, anchorName);
+            Rigidbody2D forearm = anchor.GetComponentInParent<Rigidbody2D>();
+            Assert.IsNotNull(forearm, $"{anchorName}: forearm body");
+            Rigidbody2D upperArm = forearm.transform.parent.GetComponentInParent<Rigidbody2D>();
+            Assert.IsNotNull(upperArm, $"{anchorName}: upper arm body");
+            StringAssert.Contains("Arm", upperArm.name);
+            arms.Add(forearm);
+            arms.Add(upperArm);
+        }
+
+        return arms;
+    }
+
+    private CowboyGrabController CreateGrabber(Vector2 position, out Transform hand) {
+        var player = new GameObject("Grabber");
+        created.Add(player);
+        player.transform.position = position;
+        player.AddComponent<Inventory>();
+        var controller = player.AddComponent<CowboyGrabController>();
+        hand = new GameObject("Hand").transform;
+        hand.SetParent(player.transform, false);
+        SetPrivateField(controller, "leftHandGrabAnchor", hand);
+        SetPrivateField(controller, "leftHandHoldParent", hand);
+        SetPrivateField(controller, "grabRadius", 1.25f);
+        return controller;
+    }
+
+    private CubePickup CreateCube(Vector3 position) {
+        var cube = new GameObject("BeltCube");
+        created.Add(cube);
+        cube.transform.position = position;
+        cube.AddComponent<BoxCollider2D>().size = new Vector2(0.2f, 0.2f);
+        return cube.AddComponent<CubePickup>();
+    }
+
+    private MachinePowerLever CreateLever(Vector3 position) {
+        var leverObject = new GameObject("PowerLever");
+        created.Add(leverObject);
+        leverObject.transform.position = position;
+        var zone = leverObject.AddComponent<BoxCollider2D>();
+        zone.isTrigger = true;
+        zone.size = new Vector2(0.1f, 0.1f);
+        return leverObject.AddComponent<MachinePowerLever>();
+    }
+
+    private static IGrabbable Detect(CowboyGrabController controller, Vector3 position) {
+        Physics2D.SyncTransforms();
+        MethodInfo method = typeof(CowboyGrabController).GetMethod(
+            "DetectGrabbable", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.IsNotNull(method);
+        object detection = method.Invoke(controller, new object[] { position, controller.GetComponent<Inventory>() });
+        FieldInfo field = detection.GetType().GetField("Grabbable", BindingFlags.Public | BindingFlags.Instance);
+        return (IGrabbable)field.GetValue(detection);
+    }
+
+    private static void InvokePrivate(MonoBehaviour target, string methodName) {
+        MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.IsNotNull(method, methodName);
+        method.Invoke(target, null);
+    }
+
+    private static void SetPrivateField(object target, string fieldName, object value) {
+        FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.IsNotNull(field, fieldName);
+        field.SetValue(target, value);
+    }
+}
