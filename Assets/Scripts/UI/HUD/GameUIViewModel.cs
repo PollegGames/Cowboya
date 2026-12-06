@@ -206,7 +206,17 @@ public class GameUIViewModel : MonoBehaviour
         if (mapManagerInstance == null)
             return;
 
+        // Frame only what the minimap camera actually renders (MapPreview tiles),
+        // otherwise the room art enlarges the bounds and leaves black margins.
         Bounds bounds = mapManagerInstance.GetGridWorldBounds();
+        int mapPreviewLayer = LayerMask.NameToLayer("MapPreview");
+        if (mapPreviewLayer >= 0) {
+            Bounds previewBounds = mapManagerInstance.GetGridWorldBounds(null, 1 << mapPreviewLayer);
+            bool noPreviewRenderer = previewBounds.size == Vector3.one
+                && previewBounds.center == mapManagerInstance.transform.position;
+            if (!noPreviewRenderer)
+                bounds = previewBounds;
+        }
         SetMiniMapTexture(bounds);
     }
 
@@ -231,7 +241,7 @@ public class GameUIViewModel : MonoBehaviour
 
             float halfH = bounds.size.y * 0.5f;
             float halfWAsH = (bounds.size.x * 0.5f) / aspect;
-            float padding = 0.05f;
+            float padding = 0.03f;
             cam.orthographicSize = Mathf.Max(halfH, halfWAsH) * (1f + padding);
 
             Vector3 pos = bounds.center;
