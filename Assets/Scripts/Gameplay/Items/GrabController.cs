@@ -24,6 +24,8 @@ public class CowboyGrabController : MonoBehaviour
     [SerializeField] private float grabRadius = 0.4f;
     [SerializeField, Min(0f), Tooltip("Maximum distance for stealing a badge that is attached to a living enemy.")]
     private float livingEnemyBadgeGrabRadius = 0.25f;
+    [SerializeField, Min(0f), Tooltip("A machine switch (power lever, power plug) this close to the hand is grabbed before any other object, even a closer cube.")]
+    private float switchPriorityRadius = 0.6f;
     [SerializeField] private LayerMask grabbableLayers = ~0;
     [SerializeField] private float throwStrength = 5f;
     [SerializeField] private Transform leftHandGrabAnchor;
@@ -139,7 +141,7 @@ public class CowboyGrabController : MonoBehaviour
         }
 
         Transform parent = GetHoldParent(arm) ?? anchor;
-        candidate.OnGrab(parent);
+        GrabWithHand(candidate, parent);
 
         if (currentInventory != null && slot.HasValue)
         {
@@ -157,6 +159,21 @@ public class CowboyGrabController : MonoBehaviour
         ApplyHeldDepth(candidate, parent.position.z);
 
         return true;
+    }
+
+    /// <summary>
+    /// Hands the object to <paramref name="hand"/>: loose objects (cubes, junk) are held rigidly at the
+    /// hand point, everything else (robots, levers, plug...) keeps its own grab behaviour.
+    /// </summary>
+    private static void GrabWithHand(IGrabbable item, Transform hand)
+    {
+        if (item is IHandHeld handHeld)
+        {
+            handHeld.AttachToHand(hand);
+            return;
+        }
+
+        item.OnGrab(hand);
     }
 
     /// <summary>
@@ -428,7 +445,7 @@ public class CowboyGrabController : MonoBehaviour
             Transform remainingParent = GetHoldParent(otherArm) ?? GetGrabAnchor(otherArm);
             if (remainingParent != null)
             {
-                releasedObject.OnGrab(remainingParent);
+                GrabWithHand(releasedObject, remainingParent);
                 releasedObject.OnAttract(remainingParent.position);
             }
             return;
@@ -467,6 +484,9 @@ public class CowboyGrabController : MonoBehaviour
         IGrabbable closestBadge = null;
         Collider2D closestBadgeCollider = null;
         float closestBadgeDistance = float.MaxValue;
+        IGrabbable closestSwitch = null;
+        Collider2D closestSwitchCollider = null;
+        float closestSwitchDistance = float.MaxValue;
         IGrabbable closestOther = null;
         Collider2D closestOtherCollider = null;
         float closestOtherDistance = float.MaxValue;
@@ -518,6 +538,17 @@ public class CowboyGrabController : MonoBehaviour
             if (!grabbable.CanBeGrabbed(currentInventory))
                 continue;
 
+            if (grabbable is IPriorityGrabTarget && distance <= switchPriorityRadius)
+            {
+                if (distance < closestSwitchDistance)
+                {
+                    closestSwitchDistance = distance;
+                    closestSwitch = grabbable;
+                    closestSwitchCollider = collider;
+                }
+                continue;
+            }
+
             if (distance < closestOtherDistance)
             {
                 closestOtherDistance = distance;
@@ -526,11 +557,18 @@ public class CowboyGrabController : MonoBehaviour
             }
         }
 
-        return new GrabDetection
+        // Priority: badge, then a machine switch close to the hand, then the closest other object.
+        if (closestBadge != null)
         {
-            Grabbable = closestBadge ?? closestOther,
-            SourceCollider = closestBadge != null ? closestBadgeCollider : closestOtherCollider
-        };
+            return new GrabDetection { Grabbable = closestBadge, SourceCollider = closestBadgeCollider };
+        }
+
+        if (closestSwitch != null)
+        {
+            return new GrabDetection { Grabbable = closestSwitch, SourceCollider = closestSwitchCollider };
+        }
+
+        return new GrabDetection { Grabbable = closestOther, SourceCollider = closestOtherCollider };
     }
 
     private static PickupType? ResolvePickupSlot(IGrabbable grabbable)

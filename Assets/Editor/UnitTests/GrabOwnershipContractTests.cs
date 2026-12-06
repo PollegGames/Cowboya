@@ -330,7 +330,9 @@ public class GrabOwnershipContractTests {
         Assert.IsTrue(controller.TryGrab(CowboyArmSide.Right));
         Assert.AreSame(junk, controller.GetHeldObject(CowboyArmSide.Left));
         Assert.AreSame(junk, controller.GetHeldObject(CowboyArmSide.Right));
-        Assert.IsTrue(junk.GetComponent<TargetJoint2D>().enabled);
+        // The player's hand holds junk rigidly (no spring): A_Corriger #29.
+        Assert.IsFalse(junk.GetComponent<TargetJoint2D>().enabled);
+        Assert.AreEqual(RigidbodyType2D.Kinematic, junk.GetComponent<Rigidbody2D>().bodyType);
 
         inventory.SetItem(PickupType.Cube, junk);
         inventory.SetItem(PickupType.Battery, unrelated);
@@ -346,6 +348,7 @@ public class GrabOwnershipContractTests {
         Assert.IsNull(junk.CurrentHolder);
         Assert.IsNull(junk.transform.parent);
         Assert.IsFalse(junk.GetComponent<TargetJoint2D>().enabled);
+        Assert.AreEqual(RigidbodyType2D.Dynamic, junk.GetComponent<Rigidbody2D>().bodyType);
         Assert.IsFalse(controller.TryDetachHeldObject(junk));
     }
 
