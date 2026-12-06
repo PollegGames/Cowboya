@@ -82,6 +82,8 @@ public sealed class MachinePowerCable : MonoBehaviour {
     [SerializeField, Min(1f)] private float maxStretch = 2.5f;
     [Tooltip("The hand lets go of the plug when it gets this far from it (world units).")]
     [SerializeField, Min(0.1f)] private float breakDistance = 1.5f;
+    [Tooltip("Once out of the socket, the held plug slides into the hand at this speed (world units per second). 0 = it keeps the distance it was grabbed at.")]
+    [SerializeField, Min(0f)] private float plugPullInSpeed = 8f;
     [Tooltip("Floor height under the anchor (bottom of the machine drawing), where a dropped plug lands.")]
     [SerializeField] private float floorBelowAnchor = 0.05f;
     [SerializeField, Min(0f)] private float plugGravity = 25f;
@@ -465,10 +467,18 @@ public sealed class MachinePowerCable : MonoBehaviour {
     }
 
     /// <summary>
-    /// The hand moves: the plug follows it (keeping the grab offset, within the cable reach). Leaving the
-    /// socket by more than the unplug distance unplugs it: the machine goes OFF at once.
+    /// The hand moves: the plug follows it (within the cable reach). Leaving the socket by more than the
+    /// unplug distance unplugs it: the machine goes OFF at once. While plugged in, the plug keeps the
+    /// offset it was grabbed at (the hand pulls it from where it is); once out, it slides into the hand.
     /// </summary>
     public void MovePlug(Vector2 handPoint) {
+        MovePlug(handPoint, Time.deltaTime);
+    }
+
+    /// <summary>
+    /// <see cref="MovePlug(Vector2)"/> with an explicit time step for the slide into the hand.
+    /// </summary>
+    public void MovePlug(Vector2 handPoint, float deltaTime) {
         if (!isHeld || !built)
             return;
 
@@ -479,6 +489,9 @@ public sealed class MachinePowerCable : MonoBehaviour {
             grabOffset.z = 0f;
             return;
         }
+
+        if (!isPluggedIn)
+            grabOffset = Vector3.MoveTowards(grabOffset, Vector3.zero, plugPullInSpeed * Mathf.Max(0f, deltaTime));
 
         handTarget = hand + grabOffset;
         Vector3 target = ClampToReach(handTarget);

@@ -23,6 +23,57 @@ public class GrabAndFaintFixesTests {
         created.Clear();
     }
 
+    // ---- #29: a grabbed object is held in the hand, not where it was caught ----
+
+    [Test]
+    public void Grab_CubeCaughtAtTheEdgeOfTheRadius_IsHeldExactlyInTheHand() {
+        CowboyGrabController controller = CreateGrabber(new Vector2(180f, 0f), out Transform hand);
+        CubePickup cube = CreateCube(hand.position + new Vector3(0.9f, 0.3f, 0f));
+        InvokePrivate(cube, "Awake");
+        Rigidbody2D body = cube.GetComponent<Rigidbody2D>();
+        Physics2D.SyncTransforms();
+
+        Assert.IsTrue(controller.TryGrab(CowboyArmSide.Left));
+
+        Assert.AreSame(hand, cube.transform.parent);
+        Assert.Less(Vector2.Distance(hand.position, cube.transform.position), 0.0001f, "The cube is in the hand.");
+        Assert.AreEqual(RigidbodyType2D.Kinematic, body.bodyType, "No second motion driver: the hand alone moves it.");
+        Assert.IsFalse(cube.GetComponent<TargetJoint2D>().enabled, "No spring pulling it behind the hand.");
+        Assert.IsTrue(body.useFullKinematicContacts, "The held cube still triggers the machines it is brought to.");
+
+        hand.position += new Vector3(1f, -0.5f, 0f);
+        Assert.Less(Vector2.Distance(hand.position, cube.transform.position), 0.0001f, "It follows the hand.");
+
+        controller.Release(CowboyArmSide.Left);
+
+        Assert.IsNull(cube.transform.parent);
+        Assert.AreEqual(RigidbodyType2D.Dynamic, body.bodyType);
+        Assert.IsFalse(body.useFullKinematicContacts);
+    }
+
+    [Test]
+    public void Grab_Junk_IsHeldExactlyInTheHand_AndFreedOnRelease() {
+        CowboyGrabController controller = CreateGrabber(new Vector2(190f, 0f), out Transform hand);
+        var junkObject = new GameObject("Junk");
+        created.Add(junkObject);
+        junkObject.transform.position = hand.position + new Vector3(-0.8f, 0.2f, 0f);
+        junkObject.AddComponent<BoxCollider2D>().size = new Vector2(0.2f, 0.2f);
+        JunkPickup junk = junkObject.AddComponent<JunkPickup>();
+        InvokePrivate(junk, "Awake");
+        Rigidbody2D body = junk.GetComponent<Rigidbody2D>();
+        Physics2D.SyncTransforms();
+
+        Assert.IsTrue(controller.TryGrab(CowboyArmSide.Left));
+
+        Assert.Less(Vector2.Distance(hand.position, junk.transform.position), 0.0001f);
+        Assert.AreEqual(RigidbodyType2D.Kinematic, body.bodyType);
+
+        controller.Release(CowboyArmSide.Left);
+
+        Assert.IsFalse(junk.IsHeld);
+        Assert.AreEqual(RigidbodyType2D.Dynamic, body.bodyType);
+    }
+
     // ---- #30: the machine switch wins over a cube left next to it ----
 
     [Test]

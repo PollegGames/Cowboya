@@ -95,6 +95,26 @@ public class MachinePowerCableTests {
     }
 
     [Test]
+    public void PlugGrabbedFromAfar_StaysInWhileThePlayerHolds_ThenSlidesIntoTheHandOnceOut() {
+        // A_Corriger #29: the plug was held at the distance it was grabbed from (up to the grab radius).
+        MachinePowerCable cable = CreateCable(out SecurityMachine machine);
+        MachinePowerPlug plug = cable.Plug;
+        Vector3 socket = cable.SocketPosition;
+
+        Grab(plug, socket + new Vector3(0.5f, 0f, 0f));
+        cable.MovePlug(socket + new Vector3(0.52f, 0f, 0f), 1f);
+        Assert.IsTrue(cable.IsPluggedIn, "Plugged in, the grab offset is kept: no unplug without a real pull.");
+        Assert.IsTrue(machine.IsOn);
+
+        Vector3 hand = socket + new Vector3(0.8f, 0f, 0f);
+        cable.MovePlug(hand, 0f);
+        Assert.IsFalse(cable.IsPluggedIn, "Pulling unplugs it.");
+
+        cable.MovePlug(hand, 1f);
+        AssertNear(hand, cable.PlugPosition, "the free plug is in the hand");
+    }
+
+    [Test]
     public void PlugBackOnTheSocket_WhileHeld_StaysOff() {
         MachinePowerCable cable = CreateCable(out SecurityMachine machine);
         MachinePowerPlug plug = cable.Plug;

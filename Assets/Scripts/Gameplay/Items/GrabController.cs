@@ -141,7 +141,7 @@ public class CowboyGrabController : MonoBehaviour
         }
 
         Transform parent = GetHoldParent(arm) ?? anchor;
-        candidate.OnGrab(parent);
+        GrabWithHand(candidate, parent);
 
         if (currentInventory != null && slot.HasValue)
         {
@@ -159,6 +159,21 @@ public class CowboyGrabController : MonoBehaviour
         ApplyHeldDepth(candidate, parent.position.z);
 
         return true;
+    }
+
+    /// <summary>
+    /// Hands the object to <paramref name="hand"/>: loose objects (cubes, junk) are held rigidly at the
+    /// hand point, everything else (robots, levers, plug...) keeps its own grab behaviour.
+    /// </summary>
+    private static void GrabWithHand(IGrabbable item, Transform hand)
+    {
+        if (item is IHandHeld handHeld)
+        {
+            handHeld.AttachToHand(hand);
+            return;
+        }
+
+        item.OnGrab(hand);
     }
 
     /// <summary>
@@ -425,7 +440,7 @@ public class CowboyGrabController : MonoBehaviour
             Transform remainingParent = GetHoldParent(otherArm) ?? GetGrabAnchor(otherArm);
             if (remainingParent != null)
             {
-                releasedObject.OnGrab(remainingParent);
+                GrabWithHand(releasedObject, remainingParent);
                 releasedObject.OnAttract(remainingParent.position);
             }
             return;

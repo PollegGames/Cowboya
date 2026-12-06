@@ -2,7 +2,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(TargetJoint2D))]
-public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver
+public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver, IHandHeld
 {
 
     [Header("Target Joint Settings")]
@@ -68,6 +68,7 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     private bool wasStolen = false;
     private bool rigidAttachment;
     private RigidbodyInterpolation2D interpolationBeforeCarry;
+    private bool fullKinematicContactsBeforeCarry;
     private Transform pendingDetachParent;
 
     public event Action<CubePickup> OnGrabbed;
@@ -177,6 +178,7 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
             return;
 
         interpolationBeforeCarry = rb.interpolation;
+        fullKinematicContactsBeforeCarry = rb.useFullKinematicContacts;
         rigidAttachment = true;
         hasOverrideAttractPoint = false;
         joint.enabled = false;
@@ -201,12 +203,25 @@ public class CubePickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
         transform.position = position;
     }
 
+    /// <summary>
+    /// The player's hand holds the cube like a carrier does: exactly at the hand point, with no spring.
+    /// The hand parent and a dynamic body pulled by the joint were two motion drivers, which kept the
+    /// cube away from the hand (A_Corriger #29). Kinematic contacts stay on so the held cube still
+    /// triggers the machines it is brought to (laboratory slots, collector...).
+    /// </summary>
+    public void AttachToHand(Transform hand) {
+        AttachToCarrier(hand);
+        if (rigidAttachment && transform.parent == hand)
+            rb.useFullKinematicContacts = true;
+    }
+
     private void RestoreDynamicAttachment() {
         if (!rigidAttachment)
             return;
         rigidAttachment = false;
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.interpolation = interpolationBeforeCarry;
+        rb.useFullKinematicContacts = fullKinematicContactsBeforeCarry;
     }
 
     public void OnAttract(Vector2 attractPoint)

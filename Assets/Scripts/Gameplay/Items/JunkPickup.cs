@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(TargetJoint2D))]
-public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver
+public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver, IHandHeld
 {
     [Header("Identity")]
     [SerializeField] private JunkVariant junkVariant = JunkVariant.Junk1;
@@ -28,6 +28,9 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     private SpriteRenderer[] spriteRenderers;
     private Collider2D[] colliders;
     private bool[] originalTriggerStates;
+    private bool rigidAttachment;
+    private RigidbodyInterpolation2D interpolationBeforeHold;
+    private bool fullKinematicContactsBeforeHold;
 
     public event Action<JunkPickup> OnGrabbed;
     public event Action<JunkPickup> OnReleased;
@@ -96,6 +99,7 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
             return;
         }
 
+        RestoreDynamicAttachment();
         SetConveyorControlled(false);
         isHeld = true;
         currentHolder = grabParent;
@@ -106,6 +110,50 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
         ApplySortingOrder(heldSortingOrder);
 
         OnGrabbed?.Invoke(this);
+    }
+
+    /// <summary>
+    /// The player's hand holds the junk exactly at the hand point, kinematic and without the joint spring
+    /// (the hand parent and the spring were two motion drivers that kept it away from the hand).
+    /// </summary>
+    public void AttachToHand(Transform hand)
+    {
+        OnGrab(hand);
+        // A grab listener may have released or transferred the junk: do not reclaim it.
+        if (hand == null || !isHeld || currentHolder != hand || transform.parent != hand)
+        {
+            return;
+        }
+
+        interpolationBeforeHold = rb.interpolation;
+        fullKinematicContactsBeforeHold = rb.useFullKinematicContacts;
+        rigidAttachment = true;
+        hasOverrideAttractPoint = false;
+        if (joint != null)
+        {
+            joint.enabled = false;
+        }
+
+        rb.linearVelocity = Vector2.zero;
+        rb.angularVelocity = 0f;
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        rb.interpolation = RigidbodyInterpolation2D.None;
+        rb.useFullKinematicContacts = true;
+        transform.localPosition = new Vector3(0f, 0f, transform.localPosition.z);
+        rb.position = transform.position;
+    }
+
+    private void RestoreDynamicAttachment()
+    {
+        if (!rigidAttachment)
+        {
+            return;
+        }
+
+        rigidAttachment = false;
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.interpolation = interpolationBeforeHold;
+        rb.useFullKinematicContacts = fullKinematicContactsBeforeHold;
     }
 
     public void OnAttract(Vector2 attractPoint)
@@ -122,6 +170,7 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
 
     public void OnRelease(Vector2 throwForce)
     {
+        RestoreDynamicAttachment();
         isHeld = false;
         currentHolder = null;
 
@@ -181,6 +230,7 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     /// </summary>
     public void OnDetachedFromGrabController()
     {
+        RestoreDynamicAttachment();
         isHeld = false;
         currentHolder = null;
 
