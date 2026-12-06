@@ -69,3 +69,26 @@ Liste seulement, rien n'est encore corrigé.
 ## Lot E — IA des robots
 33. **Rôle des Workers** : aller chercher des cubes (couleur ou blancs) et les amener au collecteur de cubes de la salle de départ. Au labo, ils ne font rien.
 34. **Rôle des Security** : aller éteindre les machines, dans cet ordre : d'abord les machines Spawn, ensuite les machines Security, enfin les machines Worker.
+
+---
+
+# Reste à faire après les 7 lots — précisions du 2026-12-06
+
+Retour sur les lots 1 à 7 (fusionnés dans `tourB`) après discussion avec l'utilisateur.
+
+## Lot F — Restes de la première liste
+35. **Point 7 — trappe du robot collecteur de robots morts.** Le robot concerné est le **collecteur volant qui ramasse les robots morts**, pas le Worker Collector. Quand une machine Worker est éteinte, son point d'apparition (trappe `SpawnRobotCollector`) devient visible à travers la machine. Probablement la même cause que le « panneau marron » (trappe devant la machine Worker), corrigé par le lot 1 : vérifier en jeu avec la machine éteinte, corriger si besoin.
+36. **Boss et Evil Boss : même comportement.** Les deux ne tombent **jamais** en ragdoll (grab, évanouissement, mort), **sauf quand tous les robots de l'usine sont sauvés** : dans ce cas, les deux tombent en ragdoll. L'Evil Boss est simplement beaucoup plus fort. À corriger : aujourd'hui l'Evil Boss évanoui tombe en ragdoll, et le Boss évanoui reste debout même quand tous les robots sont sauvés.
+37. **Workers : ils travaillent toujours.** Le changement d'alarme ne les arrête pas : la production ne doit plus dépendre de l'alarme « Wanted ». Un Worker s'arrête seulement si sa machine est éteinte ou si le joueur le tue. La pause quand le joueur le sort de son slot reste valable : il revient seul et la machine reprend.
+38. **Point 6 — zones orange du tapis de `ROOM_Work`.** Les points d'apparition et de disparition des cubes doivent être sur les zones orange dessinées aux deux bouts du tapis, et suivre le mesh qui se déforme selon la position du joueur (comme `MoveWithPlayerPosition` / `WarpSurfaceFollower`). Pas résolu : le lot 1 n'a corrigé que le tapis du garage.
+39. **Point 7 — cubes du garage.** Les cubes posés par le Worker doivent suivre le mesh du garage, qui change de position (`MoveWithPlayerPosition`). Même point que le n° 23. Pas résolu.
+
+## En attente de l'utilisateur
+40. **Point 20 — alarme reportée au niveau suivant.** Pas résolu. L'utilisateur était à −5 de moralité, donc ce n'est pas la règle « caméras à −10 ». Le code remet bien l'alarme à « normal » à chaque niveau (`ResetForLevel`). L'utilisateur va reproduire le bug, puis on reprend ce point ensemble.
+
+## Validé, rien à faire
+- **Cube de couleur qui change de forme quand le joueur le grab** (la « barre verte ») : c'est à l'origine un bug, mais l'utilisateur l'aime bien. **Ne pas corriger.**
+- **Points 9, 10, 12** (cubes à l'arrêt, un Worker par slot, Guard qui ne rallume plus au repos) : OK, à confirmer en jeu.
+- **Boss solide** qui peut pousser le joueur : OK.
+- **Lift** : on garde les réglages actuels (lâcher ~1 m au-dessus du plancher).
+- **Alliés au labo** : ils peuvent rester sur place sans rien faire, ou apparaître un peu partout dans le labo pour remplir l'espace.
