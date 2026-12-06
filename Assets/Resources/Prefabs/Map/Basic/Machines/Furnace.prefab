@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 7200897456640363171}
   - component: {fileID: 6416570240696173683}
   - component: {fileID: 4568954887781084499}
+  - component: {fileID: 3917402612558800101}
   m_Layer: 0
   m_Name: Furnace
   m_TagString: Untagged
@@ -812,3 +813,20 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7047981207480481909, guid: f4f20f25aedee1f4cb75ac1d6e982846, type: 3}
   m_PrefabInstance: {fileID: 3959665247692729325}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3917402612558800101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 542146199199913260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd717ea6b5594cf98b72ae43e394a1c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  pipeTopName: FurnaceTop
+  ceilingAnchorPixel: {x: 1290, y: 660}
+  pipeBottomPixelY: 780
+  pipeTopPixelY: 705
+  bendRows: 16

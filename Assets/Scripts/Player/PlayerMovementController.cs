@@ -46,6 +46,9 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
 
     private void Awake()
     {
+        // The player is drawn over every other sprite; only the walls around the rooms pass in front of it.
+        SceneSorting.ApplyPlayerBand(gameObject);
+
         if (robotBehaviour == null)
             robotBehaviour = GetComponent<RobotStateController>();
 

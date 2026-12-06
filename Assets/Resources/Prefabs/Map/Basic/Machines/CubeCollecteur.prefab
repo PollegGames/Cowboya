@@ -170,6 +170,7 @@ GameObject:
   - component: {fileID: 7200897456640363171}
   - component: {fileID: 6416570240696173683}
   - component: {fileID: 3047936127417658708}
+  - component: {fileID: 4210539875120344211}
   m_Layer: 0
   m_Name: CubeCollecteur
   m_TagString: Untagged
@@ -969,3 +970,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7047981207480481909, guid: fbd2c6f51faa0014ab77b9513d238f18, type: 3}
   m_PrefabInstance: {fileID: 4620449242962826923}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4210539875120344211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 542146199199913260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1917d40a233d4b90af5420c152cc919c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  artName: CubeCollectorBackground

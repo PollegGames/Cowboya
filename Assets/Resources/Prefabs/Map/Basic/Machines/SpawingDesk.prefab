@@ -955,8 +955,9 @@ MonoBehaviour:
   machineCornerPixel: {x: 568, y: 945}
   cableMaterial: {fileID: 2100000, guid: f98a2ac2eec64a11a6f49d88a551cc89, type: 2}
   socketMaterial: {fileID: 2100000, guid: c5a51ad190ca4043a7e0a6b78c0bbf97, type: 2}
-  socketDepth: -0.01
-  cableDepth: -0.02
+  socketWallOffset: 0.006
+  cableWallOffset: 0.008
+  behindMachineFallback: 0.01
   unplugDistance: 0.12
   plugSnapDistance: 0.45
   plugGrabRadius: 0.35

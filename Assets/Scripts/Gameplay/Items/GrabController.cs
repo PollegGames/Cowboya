@@ -196,12 +196,17 @@ public class CowboyGrabController : MonoBehaviour
             AppliedZ = handZ,
         };
 
-        if (renderers.Length > 1 && target.GetComponentInParent<SortingGroup>() == null
+        // The player's sprites are in their own band (SceneSorting): what the player holds goes in front of
+        // its hands, even a single sprite (a cube), which otherwise keeps its own world order.
+        bool heldByPlayer = GetComponentInParent<PlayerMovementController>() != null;
+        if ((renderers.Length > 1 || heldByPlayer) && target.GetComponentInParent<SortingGroup>() == null
             && target.GetComponentInChildren<SortingGroup>() == null)
         {
             entry.AddedGroup = target.gameObject.AddComponent<SortingGroup>();
             entry.AddedGroup.sortingLayerID = renderers[0].sortingLayerID;
-            entry.AddedGroup.sortingOrder = heldSortingGroupOrder;
+            entry.AddedGroup.sortingOrder = heldByPlayer
+                ? Mathf.Max(heldSortingGroupOrder, SceneSorting.HeldByPlayerOrder)
+                : heldSortingGroupOrder;
         }
 
         target.position = new Vector3(position.x, position.y, handZ);

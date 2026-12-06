@@ -68,10 +68,13 @@ public sealed class MachinePowerCable : MonoBehaviour {
     [SerializeField] private Vector2 machineCornerPixel = DrawingCornerPixel;
     [SerializeField] private Material cableMaterial;
     [SerializeField] private Material socketMaterial;
-    [Tooltip("Depth of the socket in front of the machine plane (negative = toward the camera).")]
-    [SerializeField] private float socketDepth = -0.01f;
-    [Tooltip("Depth of the cable in front of the machine plane (in front of the socket).")]
-    [SerializeField] private float cableDepth = -0.02f;
+    [Tooltip("Distance of the socket in front of the room wall. Socket and cable lie between the wall and every "
+        + "machine, so a machine is always drawn in front of them (Docs/Rendering_Depth_Convention.md).")]
+    [SerializeField, Min(0f)] private float socketWallOffset = SceneDepth.SocketOffset;
+    [Tooltip("Distance of the cable in front of the room wall (in front of the socket, behind the machines).")]
+    [SerializeField, Min(0f)] private float cableWallOffset = SceneDepth.CableOffset;
+    [Tooltip("Outside a room: distance of the cable behind the machine plane.")]
+    [SerializeField, Min(0.001f)] private float behindMachineFallback = 0.01f;
     [Tooltip("Distance the plug must leave the socket by to be unplugged (world units).")]
     [SerializeField, Min(0f)] private float unplugDistance = 0.12f;
     [Tooltip("A plug released this close to the socket goes back in (world units).")]
@@ -110,6 +113,7 @@ public sealed class MachinePowerCable : MonoBehaviour {
     private Mesh socketMesh;
 
     private Vector3 restAnchor;
+    private float socketZ;
     private Vector3 restSocket;
     private Vector3[] restPoints;
     private Vector3[] restEdgeLeft;
@@ -229,6 +233,7 @@ public sealed class MachinePowerCable : MonoBehaviour {
 
         var canvas = new MachineArtCanvas(filter, material);
         Vector2 delta = machineCornerPixel - DrawingCornerPixel;
+        ResolveDepths(drawingBody.transform.position.z, out float cableZ, out socketZ);
         int count = CenterLinePixels.Length;
         restPoints = new Vector3[count];
         restEdgeLeft = new Vector3[count];
@@ -238,9 +243,9 @@ public sealed class MachinePowerCable : MonoBehaviour {
         for (int i = 0; i < count; i++) {
             Vector2 pixel = CenterLinePixels[i];
             Vector2 normal = PixelNormal(i) * BandHalfWidthPixels;
-            if (!TryMap(canvas, pixel + delta, cableDepth, out restPoints[i])
-                || !TryMap(canvas, pixel + normal + delta, cableDepth, out Vector3 left)
-                || !TryMap(canvas, pixel - normal + delta, cableDepth, out Vector3 right)) {
+            if (!TryMap(canvas, pixel + delta, cableZ, out restPoints[i])
+                || !TryMap(canvas, pixel + normal + delta, cableZ, out Vector3 left)
+                || !TryMap(canvas, pixel - normal + delta, cableZ, out Vector3 right)) {
                 buildGaveUp = true; // Wrong measurements: retrying would only repeat the warning.
                 Debug.LogWarning($"[{nameof(MachinePowerCable)}] The cable is outside the body mesh of {drawingBody.name}.", this);
                 return false;
@@ -252,7 +257,7 @@ public sealed class MachinePowerCable : MonoBehaviour {
             uvs[i * 2 + 1] = PixelToFraction(pixel - normal);
         }
 
-        if (!TryMap(canvas, SocketCenterPixel + delta, cableDepth, out restSocket)) {
+        if (!TryMap(canvas, SocketCenterPixel + delta, cableZ, out restSocket)) {
             buildGaveUp = true; // Wrong measurements: retrying would only repeat the warning.
             Debug.LogWarning($"[{nameof(MachinePowerCable)}] The socket is outside the body mesh of {drawingBody.name}.", this);
             return false;
@@ -307,9 +312,32 @@ public sealed class MachinePowerCable : MonoBehaviour {
         }
     }
 
-    private static bool TryMap(MachineArtCanvas canvas, Vector2 pixel, float depth, out Vector3 world) {
+    /// <summary>
+    /// World Z of the cable and of the socket: just in front of the room wall, so every machine (this one, the
+    /// battery vending machine next to the rest machine...) is drawn in front of them. Never in front of the
+    /// machine body itself. Outside a room, slightly behind the machine body.
+    /// </summary>
+    private void ResolveDepths(float bodyZ, out float cableZ, out float socketZ) {
+        float behindBody = bodyZ + behindMachineFallback * 0.5f;
+        if (SceneDepth.TryGetRoomWallZ(transform, out float wallZ) && wallZ > bodyZ) {
+            cableZ = Mathf.Max(SceneDepth.InFrontOf(wallZ, cableWallOffset), behindBody);
+            socketZ = Mathf.Max(SceneDepth.InFrontOf(wallZ, socketWallOffset), cableZ + 0.0005f);
+            return;
+        }
+
+        cableZ = bodyZ + behindMachineFallback * 0.5f;
+        socketZ = bodyZ + behindMachineFallback;
+    }
+
+    /// <summary>World Z of the cable ribbon (and plug), once built.</summary>
+    public float CableZ => restAnchor.z;
+
+    /// <summary>World Z of the socket drawing, once built.</summary>
+    public float SocketZ => socketZ;
+
+    private static bool TryMap(MachineArtCanvas canvas, Vector2 pixel, float z, out Vector3 world) {
         bool found = canvas.TryGetPoint(PixelToFraction(pixel), out world);
-        world.z += depth;
+        world.z = z;
         return found;
     }
 
@@ -358,7 +386,7 @@ public sealed class MachinePowerCable : MonoBehaviour {
         var socketVertices = new Vector3[4];
         var socketUvs = new Vector2[4];
         for (int i = 0; i < corners.Length; i++) {
-            if (!TryMap(canvas, corners[i] + delta, socketDepth, out Vector3 world)) {
+            if (!TryMap(canvas, corners[i] + delta, socketZ, out Vector3 world)) {
                 buildGaveUp = true; // Wrong measurements: retrying would only repeat the warning.
                 Debug.LogWarning($"[{nameof(MachinePowerCable)}] The socket is outside the body mesh of {drawingBody.name}.", this);
                 return false;

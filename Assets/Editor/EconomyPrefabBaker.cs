@@ -17,8 +17,8 @@ public static class EconomyPrefabBaker {
     // The user's gear drawing, on a room canvas; its importer slices the gear into one sprite.
     private const string GearTexturePath = "Assets/Resources/Furnitures/GearValueCollectible.png";
 
-    private const float GearWorldSize = 0.45f;
-    private const float GearColliderRadius = 0.18f;
+    private const float GearWorldSize = 0.8f; // A_Corriger 32: bigger gears (was 0.45).
+    private const float GearColliderRadius = 0.32f;
     private const int MachineSortingOrder = 5;
 
     [MenuItem("Cowboya/Economy/Bake Economy Assets")]

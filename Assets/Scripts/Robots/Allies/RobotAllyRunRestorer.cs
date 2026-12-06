@@ -41,7 +41,13 @@ public static class RobotAllyRunRestorer {
                 continue;
             }
 
-            GameObject robot = spawner.SpawnAlly(role, GetSlotPosition(playerPosition, restored.Count));
+            Vector3 slot = GetSlotPosition(playerPosition, restored.Count);
+            // Like every robot, at the actor depth of the room (not the player's root depth, which can be the
+            // wall plane): drawn in front of the machines, behind the player (Docs/Rendering_Depth_Convention.md).
+            if (SceneDepth.TryGetActorZNear(slot, out float actorZ))
+                slot.z = actorZ;
+
+            GameObject robot = spawner.SpawnAlly(role, slot);
             if (robot == null) {
                 Debug.LogWarning($"[{nameof(RobotAllyRunRestorer)}] Could not spawn the {role} ally; it waits for the next level.");
                 continue;

@@ -16,6 +16,10 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     [SerializeField] private int heldSortingOrder = 20;
     [SerializeField] private int idleSortingOrder = 0;
 
+    [Header("Depth")]
+    [Tooltip("Lie against the room wall (SceneDepth.BackPropOffset): behind the collector hatch and every machine.")]
+    [SerializeField] private bool restsAgainstWall = true;
+
     private Rigidbody2D rb;
     private TargetJoint2D joint;
     private Transform followTarget;
@@ -28,6 +32,8 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
     private SpriteRenderer[] spriteRenderers;
     private Collider2D[] colliders;
     private bool[] originalTriggerStates;
+    private bool hasWallDepth;
+    private float wallDepthZ;
 
     public event Action<JunkPickup> OnGrabbed;
     public event Action<JunkPickup> OnReleased;
@@ -140,8 +146,41 @@ public class JunkPickup : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiv
         }
 
         ApplySortingOrder(idleSortingOrder);
+        ReturnToWallDepth();
         OnReleased?.Invoke(this);
     }
+
+    private void Start() {
+        if (restsAgainstWall && !isHeld && SceneDepth.TryGetRoomWallZ(transform, out float wallZ)) {
+            wallDepthZ = SceneDepth.InFrontOf(wallZ, SceneDepth.BackPropOffset);
+            hasWallDepth = true;
+            ReturnToWallDepth();
+        }
+    }
+
+    /// <summary>
+    /// A junk panel lies against the wall, very far back in the canvas: behind the robot collector hatch and
+    /// every machine (A_Corriger 22). While held it takes the hand depth (<see cref="CowboyGrabController"/>);
+    /// once released it goes back against the wall.
+    /// </summary>
+    private void ReturnToWallDepth() {
+        if (!hasWallDepth || isHeld || isConveyorControlled) {
+            return;
+        }
+
+        Vector3 position = transform.position;
+        position.z = wallDepthZ;
+        transform.position = position;
+
+        // An enabled player-follow offset keeps rewriting the local position: give it the new depth.
+        MoveWithPlayerPosition follower = GetComponent<MoveWithPlayerPosition>();
+        if (follower != null && follower.enabled) {
+            follower.RebaseLocalPosition(transform.localPosition);
+        }
+    }
+
+    /// <summary>World Z the junk goes back to when it lies free in its room (valid once started in a room).</summary>
+    public float WallDepthZ => wallDepthZ;
 
     /// <summary>
     /// Claims exclusive grab access. Repeating the claim with the same owner is idempotent.

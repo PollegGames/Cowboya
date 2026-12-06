@@ -251,7 +251,18 @@ public class MachinePowerCableTests {
         Assert.IsTrue(cable.TryBuild(), roomName);
 
         Assert.AreEqual(cable.AnchorPosition.z, cable.SocketPosition.z, 0.001f, "Cable in a plane facing the camera.");
-        Assert.Less(cable.SocketPosition.z, cable.DrawingBody.bounds.center.z, "In front of the machine drawing.");
+        // A_Corriger 24: cable and socket lie between the wall and every machine of the room.
+        float wallZ = room.transform.position.z;
+        Assert.Less(cable.CableZ, wallZ, "Cable in front of the room wall.");
+        Assert.Less(cable.SocketZ, wallZ, "Socket in front of the room wall.");
+        Assert.Less(cable.CableZ, cable.SocketZ, "Cable in front of its socket.");
+        foreach (MeshRenderer machineArt in room.GetComponentsInChildren<MeshRenderer>(true)) {
+            bool isMachineBody = machineArt.GetComponent<BaseMachine>() != null || machineArt.GetComponent<BatteryMachine>() != null;
+            if (!isMachineBody)
+                continue;
+            Assert.Greater(cable.CableZ, machineArt.bounds.center.z, $"Cable behind {machineArt.name}.");
+            Assert.Greater(cable.SocketZ, machineArt.bounds.center.z, $"Socket behind {machineArt.name}.");
+        }
         Assert.AreEqual(0, cable.gameObject.layer, "Rendered by the game camera (Default layer).");
         Debug.Log($"[MachinePowerCableTests] {roomName}: anchor {cable.AnchorPosition}, socket {cable.SocketPosition}, "
             + $"drawing bounds {cable.DrawingBody.bounds}");
