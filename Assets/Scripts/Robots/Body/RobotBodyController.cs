@@ -185,6 +185,55 @@ public class RobotBodyController : AnimatorBaseAgentController, IPooledObject
             pathFollower?.SetDestination(waypoint, worldPosition, includeUnavailable);
     }
 
+    /// <summary>
+    /// Waypoints from the one closest to this robot to the one closest to <paramref name="worldPosition"/>,
+    /// without moving the robot. Empty when there is no navigation or no path.
+    /// </summary>
+    public System.Collections.Generic.List<RoomWaypoint> FindWaypointPathTo(
+        Vector3 worldPosition,
+        bool includeUnavailable = false)
+    {
+        var path = new System.Collections.Generic.List<RoomWaypoint>();
+        if (waypointQueries == null)
+            return path;
+
+        if (includeUnavailable && waypointQueries is IWaypointService service)
+            service.BuildAllNeighbors(true);
+
+        Vector2 self = bodyReference != null ? bodyReference.position : transform.position;
+        RoomWaypoint start = waypointQueries.GetClosestWaypoint(self, includeUnavailable);
+        RoomWaypoint end = waypointQueries.GetClosestWaypoint((Vector2)worldPosition, includeUnavailable);
+        if (start == null || end == null)
+            return path;
+        if (start == end)
+        {
+            path.Add(start);
+            return path;
+        }
+
+        var found = waypointQueries.FindWorldPath(start, end);
+        if (found == null || found.Count == 0)
+            return path;
+
+        path.AddRange(found);
+        if (path[0] != start)
+            path.Insert(0, start);
+        return path;
+    }
+
+    /// <summary>
+    /// Whether the waypoint closest to <paramref name="worldPosition"/> lies in the room the current path ends in.
+    /// </summary>
+    public bool IsInCurrentTargetRoom(Vector3 worldPosition, bool includeUnavailable = false)
+    {
+        RoomWaypoint current = CurrentTarget;
+        if (waypointQueries == null || current == null || current.parentRoom == null)
+            return false;
+
+        RoomWaypoint closest = waypointQueries.GetClosestWaypoint((Vector2)worldPosition, includeUnavailable);
+        return closest != null && ReferenceEquals(closest.parentRoom, current.parentRoom);
+    }
+
     public bool HasArrivedAtDestination() => pathFollower != null && pathFollower.HasArrived;
     public RoomWaypoint CurrentTarget => pathFollower != null ? pathFollower.CurrentTarget : null;
     public RoomWaypoint StartPoint => waypointQueries?.GetStartPoint();

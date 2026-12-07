@@ -5,8 +5,8 @@ using UnityEngine;
 /// Drives a saved Worker or Security Guard as an ally of the player.
 /// While active it pauses the enemy Heart/Brain (no more work cycle, no more attacks on the player) and steers the
 /// existing body itself: the Worker brings white and colour cubes to the start room's cube collector (then gears),
-/// the Guard hits hostile robots near the player or switches the level's machines off (Spawn, then Security, then
-/// Worker machines), and both follow the player otherwise. At the laboratory they stay where they are.
+/// the Guard hits hostile robots near the player, else goes and attacks the level's boss, and both follow the player
+/// otherwise. Workers have no badge: they wait behind the doors they cannot open. At the laboratory they stay where they are.
 /// Added by <see cref="SavedRobotAllyRecruiter"/>.
 /// </summary>
 [DisallowMultipleComponent]
@@ -31,11 +31,16 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
     private readonly List<Vector2> secondaryPositions = new List<Vector2>();
     private readonly List<GearPickup> gearCandidates = new List<GearPickup>();
     private readonly List<RobotStateController> hostileCandidates = new List<RobotStateController>();
+    private readonly List<RobotStateController> bossCandidates = new List<RobotStateController>();
+    private readonly List<Vector2> bossPositions = new List<Vector2>();
     private readonly List<BaseMachine> machineCandidates = new List<BaseMachine>();
     private readonly List<MachineType> machineTypes = new List<MachineType>();
     private readonly List<Vector2> cubePositions = new List<Vector2>();
     private readonly List<CubePickup> cubeCandidates = new List<CubePickup>();
     private readonly Dictionary<BaseMachine, float> skippedMachines = new Dictionary<BaseMachine, float>();
+    private readonly Dictionary<Component, float> unreachableTargets = new Dictionary<Component, float>();
+    private readonly Dictionary<Collider2D, LayerMask> hitboxIncludeLayers = new Dictionary<Collider2D, LayerMask>();
+    private bool isBlockedByDoor;
     private Collider2D[] cargoIgnoredRobotColliders;
     private Collider2D[] cargoIgnoredCubeColliders;
     private CubePickup carriedCube;
@@ -124,6 +129,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         runRosterId = rosterId >= 0 && RobotAllyRunRoster.Contains(rosterId) ? rosterId : RobotAllyRunRoster.Add(heart.Role);
         RobotAllyRegistry.Register(this);
         PauseEnemyBehaviour();
+        LetHitboxesReachRobots();
         RefreshPlayerCollision();
         ApplyVisualCue();
         currentIntent = AllyIntent.Idle(SelfPosition);
@@ -143,6 +149,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         StopActing();
         DropCarriedCube();
         RemoveVisualCue();
+        RestoreHitboxLayers();
         ResumeEnemyBehaviour();
         playerCollision.Restore();
         LeaveRunRoster();
@@ -168,9 +175,10 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         } else if (Role == RobotRole.SecurityGuard) {
             Vector2 playerPosition = player.position;
             CollectHostiles();
+            CollectBosses();
             CollectMachines();
             currentIntent = RobotAllyDecision.ChooseGuardIntent(
-                self, playerPosition, primaryPositions, secondaryPositions, machineTypes, activeSettings);
+                self, playerPosition, primaryPositions, bossPositions, secondaryPositions, machineTypes, activeSettings);
             currentTarget = ResolveTarget(currentIntent);
         } else {
             Vector2 playerPosition = player.position;
@@ -186,7 +194,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             currentTarget = ResolveTarget(currentIntent);
         }
 
-        if (previous.Kind == AllyIntentKind.AttackHostile && currentIntent.Kind != AllyIntentKind.AttackHostile)
+        bool wasAttacking = previous.Kind == AllyIntentKind.AttackHostile || previous.Kind == AllyIntentKind.AttackBoss;
+        if (wasAttacking && currentIntent.Kind != previous.Kind)
             StopAttack();
 
         return currentIntent;
@@ -265,6 +274,10 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
                 ActAttackHostile(now);
                 break;
 
+            case AllyIntentKind.AttackBoss:
+                ActAttackBoss(now);
+                break;
+
             case AllyIntentKind.FetchCube:
                 ActFetchCube(now);
                 break;
@@ -295,7 +308,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
         }
 
-        MoveTo(gearPosition, now);
+        if (!MoveTo(gearPosition, now))
+            SkipUnreachableTarget(gear, now);
     }
 
     private void ActTurnOffMachine(float now) {
@@ -347,7 +361,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
         }
 
-        MoveTo(cubePosition, now);
+        if (!MoveTo(cubePosition, now))
+            SkipUnreachableTarget(cube, now);
     }
 
     private void ActDeliverCube(float now) {
@@ -479,24 +494,64 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
         }
 
-        Transform hostileBody = ResolveBodyTransform(hostile);
-        Vector2 hostilePosition = hostileBody.position;
-        AimArmsAt(hostilePosition);
-        if (Vector2.Distance(SelfPosition, hostilePosition) <= Settings.AttackRange) {
+        ChaseAndHit(hostile, now, Settings.AttackRange);
+    }
+
+    private void ActAttackBoss(float now) {
+        RobotStateController boss = currentTarget as RobotStateController;
+        if (!IsLivingBoss(boss)) {
+            StopAttack();
+            RequestRescan();
+            return;
+        }
+
+        ChaseAndHit(boss, now, Settings.BossAttackRange);
+    }
+
+    /// <summary>Walks to <paramref name="target"/> and swings at it once within <paramref name="range"/>.</summary>
+    private void ChaseAndHit(RobotStateController target, float now, float range) {
+        Transform targetBody = ResolveBodyTransform(target);
+        Vector2 targetPosition = targetBody.position;
+        AimArmsAt(targetPosition);
+        if (Vector2.Distance(SelfPosition, targetPosition) <= range) {
             StopMoving();
-            StartAttack(hostileBody);
+            StartAttack(targetBody);
             return;
         }
 
         StopAttack();
-        MoveTo(hostilePosition, now);
+        MoveTo(targetPosition, now);
+    }
+
+    private void CollectBosses() {
+        bossPositions.Clear();
+        bossCandidates.Clear();
+        if (!Settings.HuntBoss)
+            return;
+
+        foreach (RobotStateController robot in FindObjectsByType<RobotStateController>(FindObjectsSortMode.None)) {
+            if (robot == null || robot == stateController || !IsLive(robot) || !IsLivingBoss(robot))
+                continue;
+
+            bossCandidates.Add(robot);
+            bossPositions.Add(ResolveBodyTransform(robot).position);
+        }
+    }
+
+    /// <summary>A Boss or Evil Boss still standing and still the player's enemy.</summary>
+    public static bool IsLivingBoss(RobotStateController robot) {
+        if (robot == null || robot.CurrentState != RobotState.Alive || RobotAllegiance.IsFriendlyToPlayer(robot))
+            return false;
+
+        RobotHeartNew robotHeart = robot.GetComponent<RobotHeartNew>();
+        return (robotHeart != null && robotHeart.Role == RobotRole.Boss) || EvilBossRules.IsEvilBoss(robot);
     }
 
     private void CollectGears() {
         primaryPositions.Clear();
         gearCandidates.Clear();
         foreach (GearPickup gear in FindObjectsByType<GearPickup>(FindObjectsSortMode.None)) {
-            if (gear == null || !IsLive(gear) || gear.IsCollected || gear.IsAttracted)
+            if (gear == null || !IsLive(gear) || gear.IsCollected || gear.IsAttracted || IsUnreachableForNow(gear))
                 continue;
 
             gearCandidates.Add(gear);
@@ -545,7 +600,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             return;
 
         foreach (CubePickup cube in FindObjectsByType<CubePickup>(FindObjectsSortMode.None)) {
-            if (cube == null || !IsLive(cube) || !IsFetchableCube(cube) || IsCubeTakenByOtherAlly(cube))
+            if (cube == null || !IsLive(cube) || !IsFetchableCube(cube) || IsCubeTakenByOtherAlly(cube)
+                || IsUnreachableForNow(cube))
                 continue;
 
             cubeCandidates.Add(cube);
@@ -625,6 +681,8 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
                 return deliveryCollector;
             case AllyIntentKind.AttackHostile:
                 return index >= 0 && index < hostileCandidates.Count ? hostileCandidates[index] : null;
+            case AllyIntentKind.AttackBoss:
+                return index >= 0 && index < bossCandidates.Count ? bossCandidates[index] : null;
             case AllyIntentKind.TurnOffMachine:
                 return index >= 0 && index < machineCandidates.Count ? machineCandidates[index] : null;
             default:
@@ -632,25 +690,76 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         }
     }
 
-    private void MoveTo(Vector2 destination, float now) {
+    /// <summary>
+    /// Walks towards <paramref name="destination"/>. A robot without a badge (Worker) stops in front of the first
+    /// door it cannot open (badge door, door locked by the alarm...) and waits there.
+    /// </summary>
+    /// <returns>False while a closed door stands between the ally and the destination.</returns>
+    private bool MoveTo(Vector2 destination, float now) {
         if (body == null || !body.IsNavigationInitialized)
-            return;
+            return true;
 
         bool destinationMoved = !hasPathDestination
             || Vector2.Distance(destination, lastPathDestination) >= Settings.RepathMoveThreshold;
         // Something else may clear the path (enemy trigger zones still call StopMovement): ask again.
         bool pathLost = !body.HasActivePath && !body.HasArrivedAtDestination();
-        if ((!destinationMoved && !pathLost) || now < nextRepathTime)
-            return;
+        // Behind a closed door the ally looks again regularly: the door may have opened meanwhile.
+        if ((!destinationMoved && !pathLost && !isBlockedByDoor) || now < nextRepathTime)
+            return !isBlockedByDoor;
 
         Vector3 world = new Vector3(destination.x, destination.y, SelfTransform.position.z);
-        body.SetDestination(world, includeUnavailable: true);
+
+        // A target moving inside the room the current path already leads to (the boss on patrol, the player
+        // walking about): keep walking that path. Restarting a path every half second strands the ally in lifts;
+        // a fresh one is asked once it arrives.
+        if (!pathLost && !isBlockedByDoor && body.HasActivePath && body.IsInCurrentTargetRoom(world, includeUnavailable: true)) {
+            nextRepathTime = now + Settings.RepathInterval;
+            return true;
+        }
+
+        isBlockedByDoor = false;
+        if (!HasBadge) {
+            List<RoomWaypoint> path = body.FindWaypointPathTo(world, includeUnavailable: true);
+            int lastReachable = BadgeDoorPassage.FindLastReachableIndex(path, BadgeDoorPassage.IsCrossingBlockedWithoutBadge);
+            if (lastReachable >= 0 && lastReachable < path.Count - 1) {
+                isBlockedByDoor = true;
+                body.SetDestination(path[lastReachable], includeUnavailable: true);
+            }
+        }
+
+        if (!isBlockedByDoor)
+            body.SetDestination(world, includeUnavailable: true);
+
         lastPathDestination = destination;
         hasPathDestination = true;
         nextRepathTime = now + Settings.RepathInterval;
+        return !isBlockedByDoor;
+    }
+
+    /// <summary>Only Security Guards carry a badge: they open badge doors, Workers do not.</summary>
+    private bool HasBadge => Role == RobotRole.SecurityGuard;
+
+    /// <summary>True while a door this ally cannot open stands between it and where it wants to go.</summary>
+    public bool IsBlockedByDoor => isBlockedByDoor;
+
+    /// <summary>A cube or gear behind a closed door: leave it aside for a while.</summary>
+    private void SkipUnreachableTarget(Component target, float now) {
+        if (target == null)
+            return;
+
+        unreachableTargets[target] = now + Settings.MachineRetryDelay;
+        StopMoving();
+        RequestRescan();
+    }
+
+    private bool IsUnreachableForNow(Component target) {
+        return target != null
+            && unreachableTargets.TryGetValue(target, out float retryTime)
+            && Time.time < retryTime;
     }
 
     private void StopMoving() {
+        isBlockedByDoor = false;
         if (!hasPathDestination)
             return;
 
@@ -747,6 +856,34 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
             memory.SetPlayerInAttackZone(false);
             memory.SetPlayerInDetectZone(false);
         }
+    }
+
+    /// <summary>
+    /// The enemy hitboxes sit on the Enemy layer, which the collision matrix only lets touch the player. An ally
+    /// fights robots: its hitboxes also reach the Enemy and BadgeSecurity layers (the boss) while it is an ally.
+    /// <see cref="AttackHitbox.CanDamage"/> keeps it from hurting anything but its targets.
+    /// </summary>
+    private void LetHitboxesReachRobots() {
+        RestoreHitboxLayers();
+        int robotLayers = LayerMask.GetMask("Enemy", "BadgeSecurity");
+        foreach (AttackHitbox hitbox in GetComponentsInChildren<AttackHitbox>(true)) {
+            foreach (Collider2D hitboxCollider in hitbox.GetComponents<Collider2D>()) {
+                if (hitboxCollider == null || hitboxIncludeLayers.ContainsKey(hitboxCollider))
+                    continue;
+
+                hitboxIncludeLayers.Add(hitboxCollider, hitboxCollider.includeLayers);
+                hitboxCollider.includeLayers = hitboxCollider.includeLayers | robotLayers;
+            }
+        }
+    }
+
+    private void RestoreHitboxLayers() {
+        foreach (KeyValuePair<Collider2D, LayerMask> pair in hitboxIncludeLayers) {
+            if (pair.Key != null)
+                pair.Key.includeLayers = pair.Value;
+        }
+
+        hitboxIncludeLayers.Clear();
     }
 
     private void ResumeEnemyBehaviour() {

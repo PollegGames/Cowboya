@@ -251,7 +251,10 @@ public class SceneInitiator : GameInitiator
     {
         if (waypointService == null)
         {
-            Debug.LogError("[WorkerCollectorDiagnostics] Static graph initialization skipped: waypointService=null.");
+            // Laboratory and Conveyor scenes without an authored StaticLevelPath have no robot navigation on
+            // purpose (the bootstrapper creates no waypoint service): nothing is wrong there.
+            if (setupMode == SceneSetupMode.StaticLevel)
+                Debug.LogError("[WorkerCollectorDiagnostics] Static graph initialization skipped: waypointService=null.");
             return;
         }
 

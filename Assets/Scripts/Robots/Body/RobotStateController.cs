@@ -246,6 +246,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
     {
         if (CurrentState == newState) return;
 
+        RobotState previousState = CurrentState;
         CurrentState = newState;
 
         if (newState == RobotState.Dead)
@@ -260,7 +261,9 @@ public class RobotStateController : MonoBehaviour, IPooledObject
             RestoreEnemyAliveState();
             OnStateChanged?.Invoke(newState);
             deathReported = false;
-            savedReported = false;
+            // A saved robot stays saved when it faints and stands up again; only a revived robot starts over.
+            if (previousState == RobotState.Dead)
+                savedReported = false;
         }
 
         var heart = GetComponent<RobotHeartNew>();

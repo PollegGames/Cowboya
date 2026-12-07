@@ -205,6 +205,28 @@ public class MachineShutdownAndSlotTests
     }
 
     [Test]
+    public void ReactivationTrigger_GuardWithoutSecurityOrder_DoesNotPowerOn()
+    {
+        CreateRestStation(out RestingMachine restMachine, out RoomWaypoint restWaypoint, out RoomWaypoint workWaypoint);
+        restMachine.PowerOff();
+        GameObject triggerObject = Track(new GameObject("ReactiveZone"));
+        MachineReactivationTrigger trigger = triggerObject.AddComponent<MachineReactivationTrigger>();
+        SetPrivateField(trigger, "machine", restMachine);
+
+        // A free guard walks past the off machine on its way home: no order from the security machine.
+        var guard = CreateRobot("Guard", RobotRole.SecurityGuard, workWaypoint, restWaypoint);
+        guard.heart.QueueTask(new RobotTask(RobotTaskType.ReturnHome, workWaypoint));
+        Assert.IsTrue(MachineReactivationRules.CanReactivate(guard.brain));
+
+        InvokePrivate(trigger, "HandleEnter", guard.collider);
+        Assert.IsFalse(restMachine.IsOn, "Only a ReactivateMachine order from the security machine switches a machine on.");
+
+        guard.heart.QueueTask(new RobotTask(RobotTaskType.ReactivateMachine, restMachine));
+        InvokePrivate(trigger, "HandleEnter", guard.collider);
+        Assert.IsTrue(restMachine.IsOn, "The dispatched guard switches the machine back on.");
+    }
+
+    [Test]
     public void ReactivationRules_OnlyFreeLivingGuards()
     {
         CreateRestStation(out _, out RoomWaypoint restWaypoint, out RoomWaypoint workWaypoint);

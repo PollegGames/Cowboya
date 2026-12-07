@@ -1,11 +1,15 @@
 ﻿using UnityEngine;
 
+/// <summary>
+/// Switches its machine back on when a security guard sent by the security machine reaches it.
+/// A guard only ever switches a machine on through a ReactivateMachine order dispatched by
+/// <see cref="MachineSecurityManager"/>: walking past an off machine (resting, chasing, going home) never does.
+/// </summary>
 [RequireComponent(typeof(PositionTriggerZone))]
 public class MachineReactivationTrigger : MonoBehaviour
 {
     [SerializeField] private BaseMachine machine;
     [SerializeField] private bool requireSecurityGuard = true;
-    [SerializeField] private bool requireMatchingReactivateTask = true;
     [SerializeField] private bool completeReactivateTask = true;
 
     private PositionTriggerZone zone;
@@ -41,14 +45,14 @@ public class MachineReactivationTrigger : MonoBehaviour
         if (requireSecurityGuard && (brain == null || !brain.IsSecurityGuard))
             return;
 
-        if (requireMatchingReactivateTask && !IsMatchingReactivateTask(brain))
+        // Only an order from the security machine (a ReactivateMachine task for this machine) counts.
+        if (!IsMatchingReactivateTask(brain))
             return;
 
         // A guard that rests (or is dead, held...) never switches a machine back on.
-        if (brain != null && brain.IsSecurityGuard && !MachineReactivationRules.CanReactivate(brain))
+        if (brain.IsSecurityGuard && !MachineReactivationRules.CanReactivate(brain))
         {
-            if (IsMatchingReactivateTask(brain))
-                MachineReactivationRules.Abort(brain, machine, "reactivation_trigger_robot_not_allowed");
+            MachineReactivationRules.Abort(brain, machine, "reactivation_trigger_robot_not_allowed");
             return;
         }
 

@@ -35,6 +35,24 @@ public class DoorController : MonoBehaviour
     /// <summary>True while another system keeps this door shut (for example a locked laboratory room).</summary>
     public bool IsExternallyLocked => isExternallyLocked;
 
+    /// <summary>Side of its room this door closes: -1 left, +1 right, 0 unknown.</summary>
+    public int Side => moveDirection == Vector2.left ? -1 : moveDirection == Vector2.right ? 1 : 0;
+
+    /// <summary>
+    /// True when a robot without a security badge (a Worker) cannot get through this door right now:
+    /// wall, locked from outside, locked victory exit, badge door, or door locked by the alarm. A revolt opens it.
+    /// </summary>
+    public bool BlocksRobotsWithoutBadge {
+        get {
+            if (isWall || isExternallyLocked || IsVictoryExitLocked())
+                return true;
+            if (isRevolt)
+                return false;
+
+            return (isAlarmActive && alarmLocksDoor) || (!isAlarmActive && normalRequiresBadge);
+        }
+    }
+
     private Vector3 leftClosedPos;
     private Vector3 rightClosedPos;
     private Vector3 leftOpenPos;

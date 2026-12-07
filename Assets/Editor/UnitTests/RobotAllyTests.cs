@@ -284,6 +284,124 @@ public class RobotAllyTests {
         Assert.AreEqual(1, victory.currentKilled);
     }
 
+    // ---- Guard ally hunts the boss ----
+
+    [Test]
+    public void GuardAlly_GoesForTheBoss_EvenFarFromThePlayer() {
+        var noHostile = new List<Vector2>();
+        var bosses = new List<Vector2> { new Vector2(80f, 0f) };
+
+        AllyIntent intent = RobotAllyDecision.ChooseGuardIntent(
+            Vector2.zero, new Vector2(-30f, 0f), noHostile, bosses, null, null, settings);
+
+        Assert.AreEqual(AllyIntentKind.AttackBoss, intent.Kind);
+        Assert.AreEqual(0, intent.TargetIndex);
+    }
+
+    [Test]
+    public void GuardAlly_DefendsThePlayer_BeforeHuntingTheBoss() {
+        var hostiles = new List<Vector2> { new Vector2(2f, 0f) };
+        var bosses = new List<Vector2> { new Vector2(80f, 0f) };
+
+        AllyIntent intent = RobotAllyDecision.ChooseGuardIntent(
+            Vector2.zero, Vector2.zero, hostiles, bosses, null, null, settings);
+
+        Assert.AreEqual(AllyIntentKind.AttackHostile, intent.Kind);
+    }
+
+    [Test]
+    public void GuardAlly_TargetsOnlyALivingEnemyBoss() {
+        RobotStateController boss = CreateRobot("Boss", RobotRole.Boss, Vector2.zero);
+        RobotStateController guard = CreateRobot("Guard", RobotRole.SecurityGuard, Vector2.zero);
+
+        Assert.IsTrue(RobotAllyController.IsLivingBoss(boss));
+        Assert.IsFalse(RobotAllyController.IsLivingBoss(guard));
+
+        boss.SetInitialDeadState();
+        Assert.IsFalse(RobotAllyController.IsLivingBoss(boss), "A dead boss is left alone.");
+    }
+
+    [Test]
+    public void GuardAlly_HitsTheBoss_ButNeverAWorker() {
+        RobotStateController guard = CreateRobot("AllyGuard", RobotRole.SecurityGuard, Vector2.zero);
+        RobotStateController boss = CreateRobot("Boss", RobotRole.Boss, new Vector2(2f, 0f));
+        RobotStateController worker = CreateRobot("EnemyWorker", RobotRole.Worker, new Vector2(1f, 0f));
+        Assert.IsNotNull(SavedRobotAllyRecruiter.TryRecruit(guard, settings));
+
+        Assert.IsTrue(AttackHitbox.CanDamage(guard, boss));
+        Assert.IsFalse(AttackHitbox.CanDamage(guard, worker), "A Worker standing in the swing is not hurt.");
+        Assert.IsTrue(AttackHitbox.CanDamage(boss, worker), "Enemies keep their own rules.");
+    }
+
+    // ---- Security Guard rescue ----
+
+    [Test]
+    public void RescueRule_GuardWithoutPoweredMachine_IsSavedEvenWhileChasing() {
+        Assert.IsTrue(FollowEnemyTriggerHandler.IsRescuable(
+            RobotRole.SecurityGuard, RobotTaskType.ChasePlayer, BrainOption.MachineUnavailable | BrainOption.PlayerDetected));
+        Assert.IsFalse(FollowEnemyTriggerHandler.IsRescuable(
+            RobotRole.SecurityGuard, RobotTaskType.ChasePlayer, BrainOption.PlayerDetected),
+            "A guard that still has a powered machine is not out of work.");
+        Assert.IsFalse(FollowEnemyTriggerHandler.IsRescuable(
+            RobotRole.Worker, RobotTaskType.Flee, BrainOption.MachineUnavailable),
+            "Workers are saved when they head home.");
+        Assert.IsTrue(FollowEnemyTriggerHandler.IsRescuable(RobotRole.Worker, RobotTaskType.ReturnHome, BrainOption.None));
+        Assert.IsFalse(FollowEnemyTriggerHandler.IsRescuable(RobotRole.Boss, RobotTaskType.ReturnHome, BrainOption.None));
+    }
+
+    [Test]
+    public void RescueRoom_AnywhereBetweenTheDoorsCounts() {
+        var waypoints = new List<RoomWaypoint>();
+        foreach (float x in new[] { 3.5f, 23.4f, 42.3f }) {
+            GameObject waypointObject = Track(new GameObject("Waypoint"));
+            waypointObject.transform.position = new Vector3(x, 58.5f, 0f);
+            waypoints.Add(waypointObject.AddComponent<RoomWaypoint>());
+        }
+
+        Assert.IsTrue(FollowEnemyTriggerHandler.IsInsideRoom(new Vector2(36f, 59.4f), waypoints),
+            "A guard stopped at the player near the door is in the start room.");
+        Assert.IsFalse(FollowEnemyTriggerHandler.IsInsideRoom(new Vector2(45f, 59f), waypoints), "Past the door.");
+        Assert.IsFalse(FollowEnemyTriggerHandler.IsInsideRoom(new Vector2(20f, 47f), waypoints), "Floor below.");
+    }
+
+    [Test]
+    public void SecurityGuardPrefab_CanBeSaved() {
+        GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Resources/Prefabs/Robots/SecurityGuard/SecurityGuard.prefab");
+        Assert.IsNotNull(prefab);
+
+        FollowEnemyTriggerHandler handler = prefab.GetComponent<FollowEnemyTriggerHandler>();
+        Assert.IsNotNull(handler, "Without the rescue handler a Security Guard can never be saved.");
+        Assert.IsNotNull(handler.roomsZone, "The rescue handler needs the zone that detects the rooms.");
+        Assert.AreNotEqual(0, handler.roomsZone.detectionLayer.value);
+    }
+
+    // ---- Saved robots stay saved ----
+
+    [Test]
+    public void StuckAlly_IsNotRecycledIntoThePool() {
+        RobotStateController worker = CreateRobot("StuckWorker", RobotRole.Worker, Vector2.zero);
+        RobotAllyController ally = SavedRobotAllyRecruiter.TryRecruit(worker, settings);
+        RobotBodyMaintenance maintenance = worker.gameObject.AddComponent<RobotBodyMaintenance>();
+
+        Assert.IsFalse(RobotBodyMaintenance.ShouldRespawnWhenStuck(isBoss: false, isAlly: true));
+        maintenance.OnStuck(worker, isBoss: false);
+
+        Assert.IsTrue(worker.gameObject.activeSelf, "A stuck ally stays in the level.");
+        Assert.IsTrue(ally.IsAlly, "A stuck ally stays an ally (it would come back as an enemy to save again).");
+    }
+
+    [Test]
+    public void SavedRobot_StaysSaved_AfterFaintingAndStandingUp() {
+        RobotStateController worker = CreateRobot("SavedWorker", RobotRole.Worker, Vector2.zero);
+        worker.MarkAsSaved();
+
+        worker.UpdateState(RobotState.Faint);
+        worker.UpdateState(RobotState.Alive);
+
+        Assert.IsTrue(worker.IsSaved, "Fainting does not make a saved robot savable again.");
+    }
+
     // ---- Helpers ----
 
     private RobotStateController CreateRobot(string name, RobotRole role, Vector2 position) {

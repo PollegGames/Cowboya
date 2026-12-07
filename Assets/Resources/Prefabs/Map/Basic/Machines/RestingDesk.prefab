@@ -1057,5 +1057,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::MachineReactivationTrigger
   machine: {fileID: 7498098384453806404}
   requireSecurityGuard: 1
-  requireMatchingReactivateTask: 0
   completeReactivateTask: 1

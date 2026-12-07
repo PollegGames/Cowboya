@@ -12,14 +12,14 @@ public class RobotAllySettings : ScriptableObject {
     [Header("Recruitment")]
     [SerializeField, Tooltip("A saved Worker becomes an ally that brings cubes to the start room's collector and picks up gears.")]
     private bool workerAlliesEnabled = true;
-    [SerializeField, Tooltip("A saved Security Guard becomes an ally that defends the player and turns machines off.")]
+    [SerializeField, Tooltip("A saved Security Guard becomes an ally that defends the player and attacks the boss.")]
     private bool guardAlliesEnabled = true;
     [SerializeField, Min(0), Tooltip("Most allies active at once. Robots saved beyond this stay in the start room.")]
     private int maxActiveAllies = 4;
 
     [Header("Following")]
     [SerializeField, Min(0.1f), Tooltip("The ally stops walking when it is this close to the player.")]
-    private float followDistance = 2.5f;
+    private float followDistance = 4f;
     [SerializeField, Min(0.1f), Tooltip("Beyond this distance from the player, the ally drops its task and comes back.")]
     private float leashDistance = 12f;
     [SerializeField, Min(0.02f), Tooltip("Seconds between two looks around (targets, gears, machines).")]
@@ -32,8 +32,8 @@ public class RobotAllySettings : ScriptableObject {
     [Header("Worker ally: cubes")]
     [SerializeField, Tooltip("The Worker fetches white and colour cubes and brings them to the start room's cube collector.")]
     private bool fetchCubes = true;
-    [SerializeField, Min(0f), Tooltip("The Worker only fetches cubes lying within this distance of the player.")]
-    private float cubeSearchRadius = 10f;
+    [SerializeField, Min(0f), Tooltip("The Worker only fetches cubes lying within this distance of the player or of itself.")]
+    private float cubeSearchRadius = 6f;
     [SerializeField, Min(0.05f), Tooltip("Distance at which the Worker takes a cube in hand.")]
     private float cubeReachDistance = 1.1f;
     [SerializeField, Min(0.05f), Tooltip("Distance to the cube collector at which the Worker hands its cube in.")]
@@ -52,6 +52,13 @@ public class RobotAllySettings : ScriptableObject {
     private float attackRange = 1.8f;
     [SerializeField, Tooltip("Roles the Guard treats as hostile. Workers are never attacked unless listed here.")]
     private List<RobotRole> hostileRoles = new List<RobotRole> { RobotRole.SecurityGuard, RobotRole.Follower };
+
+    [Header("Guard ally: boss")]
+    [SerializeField, Tooltip("When nobody near the player needs defending, the Guard goes to the level's boss, wherever it "
+        + "is (it has a badge), and attacks it.")]
+    private bool huntBoss = true;
+    [SerializeField, Min(0.1f), Tooltip("Distance at which the Guard swings at the boss (the boss is big: it cannot get as close).")]
+    private float bossAttackRange = 3f;
 
     [Header("Guard ally: machines")]
     [SerializeField, Tooltip("The Guard turns off powered machines near the player when nobody needs defending.")]
@@ -111,6 +118,8 @@ public class RobotAllySettings : ScriptableObject {
     public float DefendRadius => defendRadius;
     public float AttackRange => attackRange;
     public IReadOnlyList<RobotRole> HostileRoles => hostileRoles;
+    public bool HuntBoss => huntBoss;
+    public float BossAttackRange => bossAttackRange;
     public bool TurnOffMachines => turnOffMachines;
     public bool TurnOffMachinesAnywhere => turnOffMachinesAnywhere;
     public float MachineSearchRadius => machineSearchRadius;

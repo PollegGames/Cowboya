@@ -16,7 +16,9 @@ public enum AllyIntentKind {
     /// <summary>Worker: walk to a loose cube (white or colour) and take it in hand.</summary>
     FetchCube,
     /// <summary>Worker: carry the cube in hand to the start room's cube collector.</summary>
-    DeliverCube
+    DeliverCube,
+    /// <summary>Guard: walk to the level's boss, wherever it is, and hit it.</summary>
+    AttackBoss
 }
 
 /// <summary>
@@ -39,8 +41,9 @@ public readonly struct AllyIntent {
 
 /// <summary>
 /// Pure decision rules of the ally robots, kept free of scene queries so they can be tested.
-/// Guard: defend the player, then switch the level's machines off in order (Spawn, Security, Worker, Rest),
-/// then follow. Worker: bring cubes to the start room's collector, then fetch gears, then follow.
+/// Guard: defend the player, then go and attack the level's boss, then (when enabled) switch the level's machines
+/// off in order (Spawn, Security, Worker, Rest), then follow. Worker: bring cubes (lying near the player or near itself) to the start room's collector, then
+/// fetch gears, then follow.
 /// An ally that strayed beyond the leash distance comes back first, unless it is on an errand that takes it
 /// away from the player on purpose (a cube in hand to deliver, a machine to switch off anywhere in the level).
 /// </summary>
@@ -73,6 +76,37 @@ public static class RobotAllyDecision {
         for (int i = 0; i < positions.Count; i++) {
             Vector2 position = positions[i];
             if ((position - center).sqrMagnitude > radiusSqr)
+                continue;
+
+            float distance = (position - from).sqrMagnitude;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Index of the position closest to <paramref name="from"/> among those within <paramref name="radius"/>
+    /// of <paramref name="firstCenter"/> or of <paramref name="secondCenter"/>, or -1.
+    /// </summary>
+    public static int FindClosestWithinEither(
+        Vector2 firstCenter,
+        Vector2 secondCenter,
+        float radius,
+        Vector2 from,
+        IReadOnlyList<Vector2> positions) {
+        if (positions == null)
+            return -1;
+
+        int best = -1;
+        float bestDistance = float.MaxValue;
+        float radiusSqr = radius * radius;
+        for (int i = 0; i < positions.Count; i++) {
+            Vector2 position = positions[i];
+            if ((position - firstCenter).sqrMagnitude > radiusSqr && (position - secondCenter).sqrMagnitude > radiusSqr)
                 continue;
 
             float distance = (position - from).sqrMagnitude;
@@ -134,8 +168,8 @@ public static class RobotAllyDecision {
 
     /// <summary>
     /// Worker ally: a cube in hand goes to the collector (even far from the player); else comes back when beyond
-    /// the leash; else takes the loose cube closest to itself among those near the player (only when there is a
-    /// collector to bring it to); else picks up a gear near the player; else follows the player.
+    /// the leash; else takes the loose cube closest to itself among those near the player or near itself (only
+    /// when there is a collector to bring it to); else picks up a gear near the player; else follows the player.
     /// </summary>
     /// <param name="cubes">Loose cubes it may take.</param>
     /// <param name="isCarryingCube">Whether it already holds a cube.</param>
@@ -156,7 +190,7 @@ public static class RobotAllyDecision {
             return new AllyIntent(AllyIntentKind.Follow, -1, player);
 
         if (!isCarryingCube && collector.HasValue && settings.FetchCubes) {
-            int cube = FindClosestWithin(player, settings.CubeSearchRadius, self, cubes);
+            int cube = FindClosestWithinEither(player, self, settings.CubeSearchRadius, self, cubes);
             if (cube >= 0)
                 return new AllyIntent(AllyIntentKind.FetchCube, cube, cubes[cube]);
         }
@@ -181,15 +215,30 @@ public static class RobotAllyDecision {
     }
 
     /// <summary>
-    /// Guard ally: when near the player, hits the hostile robot closest to the player within the defend radius;
-    /// else switches off the next powered machine in the shutdown order (Spawn, then Security, then Worker, then
-    /// Rest; closest first within one type), anywhere in the level or near the player depending on the settings;
-    /// else follows the player.
+    /// Guard ally without a boss to hunt. Kept for callers that know no boss.
     /// </summary>
     public static AllyIntent ChooseGuardIntent(
         Vector2 self,
         Vector2 player,
         IReadOnlyList<Vector2> hostiles,
+        IReadOnlyList<Vector2> machines,
+        IReadOnlyList<MachineType> machineTypes,
+        RobotAllySettings settings) {
+        return ChooseGuardIntent(self, player, hostiles, null, machines, machineTypes, settings);
+    }
+
+    /// <summary>
+    /// Guard ally: when near the player, hits the hostile robot closest to the player within the defend radius;
+    /// else (when Hunt Boss is on) walks to the closest living boss anywhere in the level and hits it, even far from
+    /// the player; else (when Turn Off Machines is on) switches off the next powered machine in the shutdown order;
+    /// else follows the player.
+    /// </summary>
+    /// <param name="bosses">Positions of the living bosses of the level.</param>
+    public static AllyIntent ChooseGuardIntent(
+        Vector2 self,
+        Vector2 player,
+        IReadOnlyList<Vector2> hostiles,
+        IReadOnlyList<Vector2> bosses,
         IReadOnlyList<Vector2> machines,
         IReadOnlyList<MachineType> machineTypes,
         RobotAllySettings settings) {
@@ -200,6 +249,12 @@ public static class RobotAllyDecision {
             int hostile = FindClosestWithin(player, settings.DefendRadius, player, hostiles);
             if (hostile >= 0)
                 return new AllyIntent(AllyIntentKind.AttackHostile, hostile, hostiles[hostile]);
+        }
+
+        if (settings.HuntBoss) {
+            int boss = FindClosestWithin(self, float.PositiveInfinity, self, bosses);
+            if (boss >= 0)
+                return new AllyIntent(AllyIntentKind.AttackBoss, boss, bosses[boss]);
         }
 
         if (settings.TurnOffMachines && (settings.TurnOffMachinesAnywhere || !beyondLeash)) {

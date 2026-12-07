@@ -164,6 +164,31 @@ public class RobotRolesTests {
     }
 
     [Test]
+    public void Worker_FetchesACubeNearItself_EvenFarFromThePlayer() {
+        settings.ConfigureRoles(machinesAnywhere: true, cubeRadius: 6f);
+        var self = new Vector2(10f, 0f);
+        var cubes = new List<Vector2> { new Vector2(14f, 0f) };
+
+        AllyIntent intent = RobotAllyDecision.ChooseWorkerIntent(
+            self, Vector2.zero, cubes, false, new Vector2(-20f, 0f), new List<Vector2>(), settings);
+
+        Assert.AreEqual(AllyIntentKind.FetchCube, intent.Kind);
+        Assert.AreEqual(0, intent.TargetIndex);
+    }
+
+    [Test]
+    public void Worker_IgnoresCubesFarFromBothItselfAndThePlayer() {
+        settings.ConfigureRoles(machinesAnywhere: true, cubeRadius: 6f);
+        var self = new Vector2(10f, 0f);
+        var cubes = new List<Vector2> { new Vector2(30f, 0f), new Vector2(-8f, 0f) };
+
+        AllyIntent intent = RobotAllyDecision.ChooseWorkerIntent(
+            self, Vector2.zero, cubes, false, new Vector2(-20f, 0f), new List<Vector2>(), settings);
+
+        Assert.AreNotEqual(AllyIntentKind.FetchCube, intent.Kind);
+    }
+
+    [Test]
     public void Worker_WithoutCollector_LeavesCubes_AndPicksGears() {
         var cubes = new List<Vector2> { new Vector2(1f, 0f) };
         var gears = new List<Vector2> { new Vector2(2f, 0f) };

@@ -40,6 +40,17 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
         if (stateController != null && stateController.CurrentState == RobotState.Dead)
             return;
 
+        RobotAllyController ally = controller.GetComponent<RobotAllyController>();
+        if (!isBoss && ally != null && ally.IsAlly)
+        {
+            // An ally is a robot the player saved: never recycle it into the pool (it would come back as a fresh
+            // enemy that can be saved again). It drops its path and its controller picks a new one.
+            if (controller is RobotBodyController allyBody)
+                allyBody.StopMovement();
+            Debug.Log($"[RobotBodyMaintenance] Ally '{controller.name}' is stuck; it stays and re-plans.", controller);
+            return;
+        }
+
         if (!ShouldRespawnWhenStuck(isBoss))
         {
             // The Boss is unique and lives in the end room: never recreate it elsewhere
@@ -76,7 +87,15 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
     /// </summary>
     public static bool ShouldRespawnWhenStuck(bool isBoss)
     {
-        return !isBoss;
+        return ShouldRespawnWhenStuck(isBoss, isAlly: false);
+    }
+
+    /// <summary>
+    /// Whether a robot stuck on its path is replaced by a new one. Never for the Boss nor for an ally of the player.
+    /// </summary>
+    public static bool ShouldRespawnWhenStuck(bool isBoss, bool isAlly)
+    {
+        return !isBoss && !isAlly;
     }
 
     public void OnReleaseToPool()

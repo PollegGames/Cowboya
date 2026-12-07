@@ -79,14 +79,24 @@ public class AttackHitbox : MonoBehaviour
 
     /// <summary>
     /// Whether a hit from <paramref name="attacker"/> may damage <paramref name="target"/>: never itself, and never
-    /// between the player and its allies (see <see cref="RobotAllegiance.AreFriendly"/>).
+    /// between the player and its allies (see <see cref="RobotAllegiance.AreFriendly"/>). An ally only hurts what it
+    /// fights (hostile robots and the boss), never a Worker that happens to stand in the swing.
     /// </summary>
     public static bool CanDamage(RobotStateController attacker, RobotStateController target)
     {
         if (target == null || target == attacker)
             return false;
+        if (RobotAllegiance.AreFriendly(attacker, target))
+            return false;
 
-        return !RobotAllegiance.AreFriendly(attacker, target);
+        if (attacker != null && RobotAllegiance.IsAlly(attacker))
+        {
+            RobotAllyController ally = attacker.GetComponent<RobotAllyController>();
+            RobotAllySettings settings = ally != null ? ally.Settings : null;
+            return RobotAllegiance.IsHostileTarget(target, settings) || RobotAllyController.IsLivingBoss(target);
+        }
+
+        return true;
     }
 
     private void UpdateIndicator(bool active)
