@@ -5891,6 +5891,18 @@ MonoBehaviour:
   rotationReturnSpeed: 720
   sideSwitchThreshold: 0.1
   attackPulseDuration: 0.2
+  useWeaponArm: 1
+  weaponArm: 0
+  swingAttack: 1
+  swingOrigin: {fileID: 6111520665781634861}
+  swingOriginOffset: {x: 0, y: 0.6}
+  swingRadius: 2
+  swingRaiseDuration: 0.3
+  swingHoldDuration: 0.12
+  swingDuration: 0.28
+  swingStartAngle: 110
+  swingFollowThrough: 50
+  swingBackAndForth: 1
 --- !u!114 &5784438595850109908
 MonoBehaviour:
   m_ObjectHideFlags: 0
