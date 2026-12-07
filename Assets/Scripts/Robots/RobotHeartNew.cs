@@ -275,7 +275,10 @@ public class RobotHeartNew : MonoBehaviour
     {
         EnsureInitialized();
         CancelScheduledTaskSignal();
-        if (!isActiveAndEnabled)
+        // While the robot is being deactivated, sibling OnDisable callbacks (perception cleanup) can replan
+        // before this component's own OnDisable: isActiveAndEnabled is still true then, but the GameObject
+        // is already inactive and StartCoroutine would fail. Skip the signal: the task stops with the robot.
+        if (!isActiveAndEnabled || !gameObject.activeInHierarchy)
             return;
 
         scheduledTaskSignal = StartCoroutine(CompleteCurrentTaskAfterDelay(Mathf.Max(0f, delaySeconds)));
