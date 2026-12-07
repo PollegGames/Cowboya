@@ -30,6 +30,9 @@ public class WaypointService : MonoBehaviour, IWaypointService
     private IPathFinder pathFinder;
     public WaypointGraphMode GraphMode { get; private set; } = WaypointGraphMode.Generated;
 
+    /// <summary>True while the level owning the static graph is being unloaded.</summary>
+    public bool IsGraphTornDown => pathFinder is WaypointPathFinder finder && finder.IsStaticGraphTornDown;
+
     // Reservation data
     private readonly HashSet<RoomWaypoint> reservedWaypoints = new();
     private readonly Dictionary<RoomWaypoint, int> workUsageCounts = new();

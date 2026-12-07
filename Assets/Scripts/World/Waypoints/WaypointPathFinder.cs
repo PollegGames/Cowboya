@@ -89,8 +89,22 @@ public class WaypointPathFinder : MonoBehaviour, IPathFinder
         return leavingOriginStartRoom || enteringDestinationStartRoom;
     }
 
+    /// <summary>
+    /// True once the authored static path this graph was built from has been destroyed (level unloading):
+    /// the graph must be left as it is and no new path requested.
+    /// </summary>
+    public bool IsStaticGraphTornDown =>
+        graphMode == WaypointGraphMode.StaticExplicit
+        && !ReferenceEquals(staticLevelPath, null)
+        && staticLevelPath == null;
+
     public void BuildAllNeighbors(bool includeUnavailable = false)
     {
+        // During a scene unload the StaticLevelPath can be destroyed before the robots and cubes that still
+        // react to OnDisable: keep the last graph instead of clearing it and reporting a configuration error.
+        if (IsStaticGraphTornDown)
+            return;
+
         var allWaypoints = registry.GetAllWaypoints();
         foreach (var wp in allWaypoints)
             wp.Neighbors.Clear();

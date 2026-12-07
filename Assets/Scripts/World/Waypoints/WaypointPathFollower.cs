@@ -137,6 +137,13 @@ public class WaypointPathFollower : IRobotNavigationListener
         float? preciseFinalArrivalThresholdY = null,
         bool replaceTargetWaypoint = false)
     {
+        // The level is unloading: nothing can be reached any more, so stop quietly instead of reporting "No path".
+        if (waypointQueries is WaypointService teardownService && teardownService.IsGraphTornDown)
+        {
+            ClearPath();
+            return;
+        }
+
         if (includeUnavailable && waypointQueries is IWaypointService svc)
             svc.BuildAllNeighbors(true);
 

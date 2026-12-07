@@ -113,6 +113,38 @@ public class StaticLevelPathTests
     }
 
     [Test]
+    public void StaticPathDestroyedByUnload_KeepsGraphAndLogsNoError()
+    {
+        NavigationFixture fixture = CreateFixture();
+        RoomWaypoint a = CreateWaypoint("A", fixture.Room, Vector3.zero);
+        RoomWaypoint b = CreateWaypoint("B", fixture.Room, Vector3.right * 6f);
+        SetRoutes(fixture.Path, new StaticWaypointRoute("Main", StaticRouteDirection.Bidirectional, new[] { a, b }));
+        Assert.IsTrue(fixture.Path.TryInitializeNavigation(fixture.Service));
+        Assert.IsFalse(fixture.Service.IsGraphTornDown);
+
+        // The level unloads: its StaticLevelPath is destroyed while cubes and collectors still react.
+        Object.DestroyImmediate(fixture.Path.gameObject);
+        fixture.Service.BuildAllNeighbors(true);
+
+        Assert.IsTrue(fixture.Service.IsGraphTornDown);
+        CollectionAssert.Contains(a.Neighbors, b);
+
+        GameObject robot = CreateObject("Collector");
+        robot.transform.position = a.WorldPos;
+        var follower = new WaypointPathFollower(robot.transform, new NullMover(), fixture.Service);
+        follower.SetDestination(b, b.WorldPos, includeUnavailable: true);
+
+        Assert.AreEqual(0, follower.CurrentPathCount);
+        UnityEngine.TestTools.LogAssert.NoUnexpectedReceived();
+    }
+
+    private sealed class NullMover : IMover
+    {
+        public void SetMovement(float direction) { }
+        public void SetVerticalMovement(float direction) { }
+    }
+
+    [Test]
     public void GeneratedMode_RetainsSameRoomAutomaticConnections()
     {
         NavigationFixture fixture = CreateFixture();
