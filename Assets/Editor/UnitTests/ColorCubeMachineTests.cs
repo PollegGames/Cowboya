@@ -291,6 +291,22 @@ public class ColorCubeMachineTests {
     }
 
     [Test]
+    public void Seeder_CanUnlockEveryRoomUpToTheUpgradesRoom() {
+        var go = new GameObject("LabTestCubeSeeder");
+        created.Add(go);
+        LaboratoryTestCubeSeeder seeder = go.AddComponent<LaboratoryTestCubeSeeder>();
+        seeder.Configure(colorRoom: true, statsRoom: false, visited: true, cubesPerColor: 0, white: 0, upgradesRoom: true);
+        var progress = new LaboratoryProgress();
+
+        Assert.IsTrue(seeder.Seed(progress));
+        Assert.IsTrue(progress.TryBeginVisit(1));
+
+        Assert.IsTrue(progress.IsRoomUnlocked(LaboratoryRoomId.ColorCubes));
+        Assert.IsTrue(progress.IsRoomUnlocked(LaboratoryRoomId.Stats));
+        Assert.IsTrue(progress.IsRoomUnlocked(LaboratoryRoomId.Upgrades), "Room of the modification machine.");
+    }
+
+    [Test]
     public void Seeder_DoesNothingOnceTheVisitStarted() {
         var go = new GameObject("LabTestCubeSeeder");
         created.Add(go);

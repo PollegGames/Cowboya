@@ -44,6 +44,13 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
     private readonly Dictionary<Rigidbody2D, bool> defaultFreezeRotation2D = new Dictionary<Rigidbody2D, bool>();
     private readonly Dictionary<Rigidbody, RigidbodyConstraints> defaultConstraints3D = new Dictionary<Rigidbody, RigidbodyConstraints>();
     private bool isFaint;
+    private UnityEngine.Object machineHolder;
+
+    /// <summary>
+    /// True while a machine (modification machine) holds the player limp: no input, puppet in ragdoll.
+    /// Independent of the faint state, so the energy recharge cannot stand the player up mid-cycle.
+    /// </summary>
+    public bool IsHeldByMachine => machineHolder != null;
 
     /// <summary>
     /// Gets the current look direction.
@@ -85,6 +92,7 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
     private void Update()
     {
         if (robotBehaviour.CurrentState != RobotState.Alive) return;
+        if (IsHeldByMachine) return;
         if (input != null)
         {
             horizontalInput = input.Movement.x;
@@ -298,6 +306,47 @@ public class PlayerMovementController : MonoBehaviour, ILookDirectionProvider, I
             return;
 
         isFaint = false;
+        // A machine still holding the player keeps it limp; it stands up when the machine lets it go.
+        if (IsHeldByMachine)
+            return;
+
+        RestorePuppetBinder();
+        SetFreezeRotationForFaint(true);
+    }
+
+    /// <summary>
+    /// A machine takes the player: the puppet goes limp (ragdoll) and input is ignored until
+    /// <see cref="EndMachineHold"/> with the same holder. Returns false when another machine already holds it.
+    /// </summary>
+    public bool BeginMachineHold(UnityEngine.Object holder)
+    {
+        if (holder == null || (machineHolder != null && machineHolder != holder))
+            return false;
+
+        if (machineHolder == holder)
+            return true;
+
+        machineHolder = holder;
+        horizontalInput = 0f;
+        locomotion.HandleMovement(0f, flipped);
+        DisablePuppetBinder();
+        SetFreezeRotationForFaint(false);
+        return true;
+    }
+
+    /// <summary>
+    /// The machine lets the player go: the puppet blends back to its pose (binder recovery), unless the
+    /// player fainted or died meanwhile.
+    /// </summary>
+    public void EndMachineHold(UnityEngine.Object holder)
+    {
+        if (holder == null || machineHolder != holder)
+            return;
+
+        machineHolder = null;
+        if (isFaint || robotBehaviour == null || robotBehaviour.CurrentState != RobotState.Alive)
+            return;
+
         RestorePuppetBinder();
         SetFreezeRotationForFaint(true);
     }

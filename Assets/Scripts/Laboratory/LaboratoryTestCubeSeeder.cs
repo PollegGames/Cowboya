@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Test tool for the laboratory scene. When this component is enabled, before the rooms and the
-/// visit start, it unlocks the colored-cube room (and optionally the stats room), marks the laboratory
+/// visit start, it unlocks the colored-cube room (optionally up to the stats or upgrades room), marks the laboratory
 /// as already visited so the white-cube machine works, and adds colored and white cubes to the
 /// laboratory, so they drop from the chutes like cubes brought back from a level. Disable the component (or its
 /// GameObject) to play the laboratory normally. Does nothing in release builds.
@@ -15,15 +15,18 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
     [SerializeField] private bool unlockColorRoom = true;
     [Tooltip("Also unlocks the colored-cube room. The white-cube machine then targets the upgrades room.")]
     [SerializeField] private bool unlockStatsRoom;
+    [Tooltip("Unlocks every room up to the upgrades room (ROOM_Laboratory_4, modification machine and its test cartridge).")]
+    [SerializeField] private bool unlockUpgradesRoom;
     [Tooltip("The white-cube machine only works from the second laboratory visit: skip that wait.")]
     [SerializeField] private bool markLaboratoryVisited = true;
     [SerializeField, Min(0)] private int coloredCubesPerColor = 2;
     [SerializeField, Min(0)] private int whiteCubes = 3;
 
     /// <summary>Sets the test setup. For tests and tools.</summary>
-    public void Configure(bool colorRoom, bool statsRoom, bool visited, int cubesPerColor, int white) {
+    public void Configure(bool colorRoom, bool statsRoom, bool visited, int cubesPerColor, int white, bool upgradesRoom = false) {
         unlockColorRoom = colorRoom;
         unlockStatsRoom = statsRoom;
+        unlockUpgradesRoom = upgradesRoom;
         markLaboratoryVisited = visited;
         coloredCubesPerColor = Mathf.Max(0, cubesPerColor);
         whiteCubes = Mathf.Max(0, white);
@@ -55,7 +58,10 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
             return false;
         }
 
-        if (unlockStatsRoom) {
+        if (unlockUpgradesRoom) {
+            progress.ForceUnlockRoomForTesting(LaboratoryRoomId.Upgrades);
+        }
+        else if (unlockStatsRoom) {
             progress.ForceUnlockRoomForTesting(LaboratoryRoomId.Stats);
         }
         else if (unlockColorRoom) {
@@ -77,8 +83,9 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
         }
 
         Debug.Log(
-            $"[LabTest] Test setup applied: colored-cube room {(unlockColorRoom || unlockStatsRoom ? "unlocked" : "unchanged")}, "
-            + $"stats room {(unlockStatsRoom ? "unlocked" : "unchanged")}, visited {markLaboratoryVisited}, "
+            $"[LabTest] Test setup applied: colored-cube room {(unlockColorRoom || unlockStatsRoom || unlockUpgradesRoom ? "unlocked" : "unchanged")}, "
+            + $"stats room {(unlockStatsRoom || unlockUpgradesRoom ? "unlocked" : "unchanged")}, "
+            + $"upgrades room {(unlockUpgradesRoom ? "unlocked" : "unchanged")}, visited {markLaboratoryVisited}, "
             + $"{coloredCubesPerColor} cube(s) per color, {whiteCubes} white cube(s).",
             this);
         return true;
