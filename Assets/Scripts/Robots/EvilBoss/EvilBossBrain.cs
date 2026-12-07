@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// AI of the Evil Boss. It plays the cowboy rig like a player would, through <see cref="EvilBossInput"/>:
-/// walks toward the player, raises one forearm behind it (wind-up), then swings it through the player
+/// walks toward the player, lifts one forearm over its head while tracking the player (wind-up), freezes
+/// it up there for a short readable moment, then brings it down in an arc over the top onto the player
 /// (the arm's speed arms the forearm hitbox, exactly like the player's attack), or tries to catch the
 /// player with a hand, lifts it and throws it. It attacks rarely (long cooldown) but very hard.
 /// </summary>
@@ -59,6 +60,16 @@ public class EvilBossBrain : MonoBehaviour {
     private float windupDuration = DefaultWindupDuration;
     [SerializeField, Min(0.05f), Tooltip("Seconds the swing lasts.")]
     private float strikeDuration = 0.45f;
+
+    [Header("Overhead Strike")]
+    [SerializeField, Range(0f, 1f), Tooltip("Part of the wind-up spent lifting the arm from the front up over the head.")]
+    private float raiseFraction = 0.55f;
+    [SerializeField, Min(0f), Tooltip("Last seconds of the wind-up where the raised arm freezes and the aim stops following the player: the dodge window.")]
+    private float strikeLockDuration = 0.2f;
+    [SerializeField, Range(60f, 150f), Tooltip("Angle of the raised arm (0 = forward, 90 = straight up, more = behind the head).")]
+    private float raisedArmAngle = 115f;
+    [SerializeField, Range(0f, 90f), Tooltip("Degrees the swing goes on past the player, so the hand is still fast when it reaches it.")]
+    private float strikeFollowThrough = 35f;
     [SerializeField, Min(0f), Tooltip("Seconds before the first attack once the player is noticed.")]
     private float firstAttackDelay = 1.5f;
 
@@ -78,6 +89,8 @@ public class EvilBossBrain : MonoBehaviour {
     private PlayerBrain player;
     private Rigidbody2D playerBody;
     private float nextPlayerSearchTime;
+    private float strikeFacing = 1f;
+    private float strikeTargetAngle;
 
     /// <summary>Current behaviour phase.</summary>
     public Phase CurrentPhase => phase;
@@ -209,27 +222,55 @@ public class EvilBossBrain : MonoBehaviour {
         attackArm = attackArm == CowboyArmSide.Right ? CowboyArmSide.Left : CowboyArmSide.Right;
         input.SetMovement(0f);
         movement?.FaceTowards(facing);
+        strikeFacing = facing;
+        strikeTargetAngle = FacingAngle.FromDirection(toTarget, facing);
         SetPhase(Random.value < grabChance && grabController != null ? Phase.GrabReach : Phase.Windup);
     }
 
     private void UpdateWindup(float facing, Vector2 targetPosition) {
         input.SetMovement(0f);
-        movement?.FaceTowards(facing);
-        // Forearm raised high behind the shoulder: the readable telegraph of a heavy blow.
-        input.SetAim(new Vector2(-facing * 0.55f, 0.85f).normalized);
+        float elapsed = Elapsed();
+        bool locked = elapsed >= windupDuration - strikeLockDuration;
+        if (!locked) {
+            // The arm follows the player until the lock: facing and aimed swing end are refreshed.
+            movement?.FaceTowards(facing);
+            strikeFacing = facing;
+            strikeTargetAngle = FacingAngle.FromDirection(AimToward(targetPosition), strikeFacing);
+        }
+
+        // Lift the forearm from the front up over the head: the readable telegraph of a heavy blow.
+        float raiseTime = Mathf.Max(0.0001f, windupDuration * raiseFraction);
+        float raise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / raiseTime));
+        float liftAngle = Mathf.Lerp(Mathf.Min(strikeTargetAngle, raisedArmAngle), raisedArmAngle, raise);
+        input.SetAim(FacingAngle.ToDirection(liftAngle, strikeFacing));
         input.SetAttackHeld(attackArm, true);
-        if (Elapsed() >= windupDuration) {
+        if (elapsed >= windupDuration) {
             SetPhase(Phase.Strike);
         }
     }
 
     private void UpdateStrike(Vector2 targetPosition) {
         input.SetMovement(0f);
-        input.SetAim(AimToward(targetPosition));
+        float t = strikeDuration > 0f ? Mathf.Clamp01(Elapsed() / strikeDuration) : 1f;
+        input.SetAim(OverheadStrikeAim(strikeFacing, raisedArmAngle, strikeTargetAngle, strikeFollowThrough, t));
         input.SetAttackHeld(attackArm, true);
         if (Elapsed() >= strikeDuration) {
             EndAttack();
         }
+    }
+
+    /// <summary>
+    /// Stick aim of the overhead strike at progress <paramref name="t"/> (0..1): the arm comes down from
+    /// <paramref name="raisedAngle"/> over the top to the player's direction and a little past it, always
+    /// through the top (never from below). Angles are in facing space: 0 forward, 90 up, above 90 behind.
+    /// The cubic ease starts heavy and ends fast, so the hand is at its fastest when it reaches the player.
+    /// </summary>
+    public static Vector2 OverheadStrikeAim(float facing, float raisedAngle, float targetAngle, float followThrough, float t) {
+        float target = Mathf.Clamp(targetAngle, -85f, raisedAngle - 10f);
+        float end = Mathf.Max(target - followThrough, -100f);
+        float eased = Mathf.Clamp01(t);
+        eased = eased * eased * eased;
+        return FacingAngle.ToDirection(Mathf.Lerp(raisedAngle, end, eased), facing);
     }
 
     private void UpdateGrabReach(Vector2 targetPosition) {

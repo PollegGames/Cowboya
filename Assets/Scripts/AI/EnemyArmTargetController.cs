@@ -29,7 +29,52 @@ public class EnemyArmTargetController : MonoBehaviour
     [Header("Attack")]
     [SerializeField] private float attackPulseDuration = 0.2f;
 
+    [Header("Weapon Arm (optional)")]
+    [Tooltip("Always attack with the same arm (the one holding a weapon), whatever side the target is on.")]
+    [SerializeField] private bool useWeaponArm;
+    [SerializeField] private CowboyArmSide weaponArm = CowboyArmSide.Left;
+
+    [Header("Weapon Swing (optional)")]
+    [Tooltip("An attack pulse becomes a swing: the hand is raised over the head, then sweeps over the top through the target (and back).")]
+    [SerializeField] private bool swingAttack;
+    [Tooltip("Center of the swing arc (the shoulder). Falls back to the body plus the offset below.")]
+    [SerializeField] private Transform swingOrigin;
+    [SerializeField] private Vector2 swingOriginOffset = new Vector2(0f, 0.6f);
+    [Tooltip("Distance from the origin to the hand during the swing (about the arm length).")]
+    [SerializeField, Min(0.1f)] private float swingRadius = 1.5f;
+    [Tooltip("Seconds to lift the weapon to the start of the swing (no damage yet: the telegraph).")]
+    [SerializeField, Min(0f)] private float swingRaiseDuration = 0.3f;
+    [Tooltip("Seconds the raised weapon stays still before the swing.")]
+    [SerializeField, Min(0f)] private float swingHoldDuration = 0.12f;
+    [Tooltip("Seconds of one sweep.")]
+    [SerializeField, Min(0.05f)] private float swingDuration = 0.28f;
+    [Tooltip("Degrees above the target direction where the swing starts (90 = straight above the target direction).")]
+    [SerializeField, Range(30f, 160f)] private float swingStartAngle = 110f;
+    [Tooltip("Degrees the sweep goes on past the target.")]
+    [SerializeField, Range(0f, 90f)] private float swingFollowThrough = 50f;
+    [Tooltip("After the first sweep, sweep back the other way if nothing was hit.")]
+    [SerializeField] private bool swingBackAndForth = true;
+
+    /// <summary>Steps of a weapon swing.</summary>
+    public enum SwingPhase
+    {
+        None,
+        Raise,
+        Hold,
+        Sweep,
+        BackSweep
+    }
+
     public event Action AttackFinished;
+
+    private SwingPhase swingPhase = SwingPhase.None;
+    private float swingPhaseStartTime;
+    private float swingFacing = 1f;
+    private float swingTargetAngle;
+    private bool attackFinishReported;
+
+    /// <summary>Current step of the weapon swing (None when not swinging).</summary>
+    public SwingPhase CurrentSwingPhase => swingPhase;
 
     private bool attackInputHeld;
     private bool attackSuppressedUntilRelease;
@@ -70,6 +115,7 @@ public class EnemyArmTargetController : MonoBehaviour
 
     private void Update()
     {
+        UpdateSwing();
         HandleAttackInput();
     }
 
@@ -111,7 +157,14 @@ public class EnemyArmTargetController : MonoBehaviour
 
         if (activeArm != null)
         {
-            FollowTarget(activeArm, destination);
+            if (swingPhase != SwingPhase.None)
+            {
+                DriveSwing(activeArm);
+            }
+            else
+            {
+                FollowTarget(activeArm, destination);
+            }
         }
 
         if (inactiveArm != null)
@@ -130,11 +183,21 @@ public class EnemyArmTargetController : MonoBehaviour
     public void SetAttackRequested(bool active)
     {
         attackInputHeld = active;
+        if (active)
+        {
+            attackFinishReported = false;
+        }
 
         if (!active)
         {
             attackSuppressedUntilRelease = false;
+            bool wasSwinging = swingPhase != SwingPhase.None;
+            swingPhase = SwingPhase.None;
             StopAttackIfActive();
+            if (wasSwinging)
+            {
+                ReportAttackFinished();
+            }
         }
     }
 
@@ -151,7 +214,149 @@ public class EnemyArmTargetController : MonoBehaviour
         if (attackPulseRoutine != null)
             StopCoroutine(attackPulseRoutine);
 
+        if (swingAttack)
+        {
+            attackPulseRoutine = null;
+            StartSwing();
+            return;
+        }
+
         attackPulseRoutine = StartCoroutine(AttackPulse(durationSeconds));
+    }
+
+    private void StartSwing()
+    {
+        if (bodyReference == null || targetTransform == null)
+        {
+            // Nothing to swing at: report the attack as done so the attack loop does not wait forever.
+            attackFinishReported = false;
+            ReportAttackFinished();
+            return;
+        }
+
+        SetAttackRequested(true);
+        Vector2 origin = GetSwingOrigin();
+        Vector2 toTarget = (Vector2)targetTransform.position - origin;
+        swingFacing = toTarget.x >= 0f ? 1f : -1f;
+        swingTargetAngle = FacingAngle.FromDirection(toTarget, swingFacing);
+        SetSwingPhase(SwingPhase.Raise);
+    }
+
+    private void UpdateSwing()
+    {
+        if (swingPhase == SwingPhase.None)
+        {
+            return;
+        }
+
+        if (attackSuppressedUntilRelease || !attackInputHeld)
+        {
+            // The weapon hit something (or the attack was cancelled): the swing is over.
+            SetAttackRequested(false);
+            return;
+        }
+
+        float elapsed = Time.time - swingPhaseStartTime;
+        switch (swingPhase)
+        {
+            case SwingPhase.Raise:
+                if (elapsed >= swingRaiseDuration)
+                    SetSwingPhase(SwingPhase.Hold);
+                break;
+            case SwingPhase.Hold:
+                if (elapsed >= swingHoldDuration)
+                    SetSwingPhase(SwingPhase.Sweep);
+                break;
+            case SwingPhase.Sweep:
+                if (elapsed >= swingDuration)
+                {
+                    if (swingBackAndForth)
+                        SetSwingPhase(SwingPhase.BackSweep);
+                    else
+                        SetAttackRequested(false);
+                }
+                break;
+            case SwingPhase.BackSweep:
+                if (elapsed >= swingDuration)
+                    SetAttackRequested(false);
+                break;
+        }
+    }
+
+    private void SetSwingPhase(SwingPhase phase)
+    {
+        swingPhase = phase;
+        swingPhaseStartTime = Time.time;
+    }
+
+    private void DriveSwing(Transform arm)
+    {
+        Vector2 origin = GetSwingOrigin();
+        float elapsed = Time.time - swingPhaseStartTime;
+        float startAngle = SwingStartAngle(swingTargetAngle, swingStartAngle);
+        float endAngle = SwingEndAngle(swingTargetAngle, swingFollowThrough);
+        Vector2 point;
+        switch (swingPhase)
+        {
+            case SwingPhase.Raise:
+            case SwingPhase.Hold:
+                // Lift the weapon to the start of the arc; the arm's own follow speed smooths it.
+                point = SwingPoint(origin, swingFacing, startAngle, swingRadius);
+                arm.position = Vector3.MoveTowards(
+                    arm.position,
+                    new Vector3(point.x, point.y, arm.position.z),
+                    Mathf.Max(followSpeed, swingRadius * 4f) * Time.deltaTime);
+                return;
+            case SwingPhase.Sweep:
+                point = SwingPoint(origin, swingFacing, SweepAngle(startAngle, endAngle, elapsed / swingDuration), swingRadius);
+                break;
+            default:
+                point = SwingPoint(origin, swingFacing, SweepAngle(endAngle, startAngle, elapsed / swingDuration), swingRadius);
+                break;
+        }
+
+        arm.position = new Vector3(point.x, point.y, arm.position.z);
+    }
+
+    private Vector2 GetSwingOrigin()
+    {
+        if (swingOrigin != null)
+            return swingOrigin.position;
+
+        return bodyReference != null ? (Vector2)bodyReference.position + swingOriginOffset : Vector2.zero;
+    }
+
+    /// <summary>Facing-space angle where a swing toward <paramref name="targetAngle"/> starts (over the top, never below).</summary>
+    public static float SwingStartAngle(float targetAngle, float startOffset)
+    {
+        return Mathf.Min(Mathf.Clamp(targetAngle, -80f, 80f) + startOffset, 170f);
+    }
+
+    /// <summary>Facing-space angle where a swing toward <paramref name="targetAngle"/> ends, past the target.</summary>
+    public static float SwingEndAngle(float targetAngle, float followThrough)
+    {
+        return Mathf.Max(Mathf.Clamp(targetAngle, -80f, 80f) - followThrough, -110f);
+    }
+
+    /// <summary>Angle along a sweep from <paramref name="from"/> to <paramref name="to"/> at progress t, eased in and out.</summary>
+    public static float SweepAngle(float from, float to, float t)
+    {
+        return Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t)));
+    }
+
+    /// <summary>World point of the hand on the swing arc for a facing-space angle.</summary>
+    public static Vector2 SwingPoint(Vector2 origin, float facing, float angle, float radius)
+    {
+        return origin + FacingAngle.ToDirection(angle, facing) * radius;
+    }
+
+    private void ReportAttackFinished()
+    {
+        if (attackFinishReported)
+            return;
+
+        attackFinishReported = true;
+        AttackFinished?.Invoke();
     }
 
     private IEnumerator AttackPulse(float durationSeconds)
@@ -184,6 +389,12 @@ public class EnemyArmTargetController : MonoBehaviour
         if (!attackInputHeld)
         {
             StopAttackIfActive();
+            return;
+        }
+
+        if (swingPhase == SwingPhase.Raise || swingPhase == SwingPhase.Hold)
+        {
+            // Lifting the weapon deals no damage: the hitbox goes live with the sweep.
             return;
         }
 
@@ -223,6 +434,7 @@ public class EnemyArmTargetController : MonoBehaviour
         {
             attackController.SetArmAttackActive(attackActiveArm.Value, false);
             attackActiveArm = null;
+            attackFinishReported = true;
             AttackFinished?.Invoke();
         }
     }
@@ -232,6 +444,7 @@ public class EnemyArmTargetController : MonoBehaviour
         if (attackPulseRoutine != null)
             StopCoroutine(attackPulseRoutine);
         attackPulseRoutine = null;
+        swingPhase = SwingPhase.None;
 
         attackInputHeld = false;
         attackSuppressedUntilRelease = false;
@@ -389,6 +602,9 @@ public class EnemyArmTargetController : MonoBehaviour
 
     private bool ShouldUseRightArm()
     {
+        if (useWeaponArm)
+            return weaponArm == CowboyArmSide.Right;
+
         return preferRightArm;
     }
 
