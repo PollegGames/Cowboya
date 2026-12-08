@@ -62,6 +62,10 @@ public sealed class ModificationMachine : MonoBehaviour {
     private float swallowRadius = 0.5f;
     [SerializeField, Tooltip("Velocity given to the player thrown out of the right door.")]
     private Vector2 ejectVelocity = new Vector2(7f, 3f);
+    [SerializeField, Min(0f), Tooltip("Gap kept between the ground and the lowest part of the player thrown out (feet or wheels).")]
+    private float ejectGroundClearance = 0.05f;
+
+    private const float GroundSearchDistance = 10f;
 
     private const string ColorProperty = "_BaseColor";
     private const string LegacyColorProperty = "_Color";
@@ -283,6 +287,7 @@ public sealed class ModificationMachine : MonoBehaviour {
             Vector2 delta = (Vector2)exitPoint.position - hips;
             heldPlayer.transform.position += new Vector3(delta.x, delta.y, 0f);
             Physics2D.SyncTransforms();
+            LiftPlayerAboveGround();
         }
 
         ShowPlayer();
@@ -293,6 +298,59 @@ public sealed class ModificationMachine : MonoBehaviour {
                 body.angularVelocity = 0f;
             }
         }
+    }
+
+    /// <summary>
+    /// The exit point places the body, not the feet: a limp player can come out with its feet in the floor slab.
+    /// Feet push themselves back up, but a wheel (smaller, at the tip of the foot) sitting below the middle of the
+    /// slab is pushed out through its bottom. So the whole player is raised until its lowest solid part is just
+    /// above the ground under the exit door.
+    /// </summary>
+    private void LiftPlayerAboveGround() {
+        if (!TryGetLowestSolidPoint(heldPlayer.transform, out float lowest)
+            || !TryGetGroundTopBelow(exitPoint.position, heldPlayer.transform, out float groundTop)) {
+            return;
+        }
+
+        float lift = LiftAboveGround(lowest, groundTop, ejectGroundClearance);
+        if (lift <= 0f) {
+            return;
+        }
+
+        heldPlayer.transform.position += new Vector3(0f, lift, 0f);
+        Physics2D.SyncTransforms();
+    }
+
+    /// <summary>Upward shift that puts <paramref name="lowestPoint"/> <paramref name="clearance"/> above <paramref name="groundTop"/> (0 when already above).</summary>
+    public static float LiftAboveGround(float lowestPoint, float groundTop, float clearance) {
+        return Mathf.Max(0f, groundTop + clearance - lowestPoint);
+    }
+
+    private static bool TryGetLowestSolidPoint(Transform root, out float lowest) {
+        lowest = float.PositiveInfinity;
+        foreach (Collider2D collider in root.GetComponentsInChildren<Collider2D>()) {
+            if (collider != null && collider.enabled && !collider.isTrigger) {
+                lowest = Mathf.Min(lowest, collider.bounds.min.y);
+            }
+        }
+
+        return !float.IsPositiveInfinity(lowest);
+    }
+
+    /// <summary>Top of the first solid collider below <paramref name="from"/> that is not part of <paramref name="ignored"/>.</summary>
+    private static bool TryGetGroundTopBelow(Vector2 from, Transform ignored, out float groundTop) {
+        groundTop = 0f;
+        RaycastHit2D[] hits = Physics2D.RaycastAll(from, Vector2.down, GroundSearchDistance);
+        foreach (RaycastHit2D hit in hits) {
+            if (hit.collider == null || hit.collider.isTrigger || hit.collider.transform.IsChildOf(ignored)) {
+                continue;
+            }
+
+            groundTop = hit.point.y;
+            return true;
+        }
+
+        return false;
     }
 
     private void ShowPlayer() {

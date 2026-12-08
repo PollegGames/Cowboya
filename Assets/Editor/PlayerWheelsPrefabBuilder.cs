@@ -143,7 +143,7 @@ public static class PlayerWheelsPrefabBuilder {
             wheelsProp.arraySize = joints.Count;
             for (int i = 0; i < joints.Count; i++)
                 wheelsProp.GetArrayElementAtIndex(i).objectReferenceValue = joints[i];
-            driveSo.FindProperty("wheelsOn").boolValue = true;
+            driveSo.FindProperty("wheelsOn").boolValue = false;
             driveSo.FindProperty("robotState").objectReferenceValue = root.GetComponent<RobotStateController>();
             driveSo.FindProperty("locomotion").objectReferenceValue = root.GetComponent<RobotLocomotionController>();
             driveSo.ApplyModifiedPropertiesWithoutUndo();

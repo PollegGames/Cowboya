@@ -7,7 +7,8 @@ using UnityEngine;
 /// A boss never goes ragdoll when grabbed or fainted and keeps its puppet pose instead,
 /// except once every robot of the factory has been saved: then both bosses go ragdoll.
 /// Death is NOT covered: a dead boss always goes ragdoll and breaks apart like any robot.
-/// The Evil Boss differs from the Boss only by its strength, never by this rule.
+/// The Evil Boss differs on one point: switching the factory off does not stop it; it powers down and
+/// falls over only once every factory robot is saved (<see cref="DownEvilBoss"/>).
 /// </summary>
 public static class BossRagdollRule {
     private static bool listening;
@@ -100,8 +101,8 @@ public static class BossRagdollRule {
     }
 
     /// <summary>
-    /// Once every factory robot is saved, drops the bosses that are already fainted
-    /// (they powered down standing) into ragdoll. Does nothing before that.
+    /// Once every factory robot is saved, drops the Boss if it is already fainted (it powered down
+    /// standing) into ragdoll, and downs the Evil Boss whatever it is doing. Does nothing before that.
     /// </summary>
     public static void RefreshDownedBosses() {
         if (!CanGoRagdoll(AreAllFactoryRobotsSaved())) {
@@ -112,14 +113,45 @@ public static class BossRagdollRule {
             UnityEngine.Object.FindObjectsByType<RobotStateController>(FindObjectsSortMode.None);
         for (int i = 0; i < robots.Length; i++) {
             RobotStateController robot = robots[i];
-            if (robot == null || robot.CurrentState != RobotState.Faint || !IsBoss(robot)) {
+            if (robot == null || !IsBoss(robot)) {
+                continue;
+            }
+
+            if (EvilBossRules.IsEvilBoss(robot)) {
+                DownEvilBoss(robot);
+                continue;
+            }
+
+            if (robot.CurrentState != RobotState.Faint) {
                 continue;
             }
 
             robot.ReleaseBossIntoRagdoll();
-            if (robot.TryGetComponent(out EvilBossMovementController evilMovement)) {
-                evilMovement.ReleaseFaintRagdoll();
-            }
+        }
+    }
+
+    /// <summary>
+    /// The Evil Boss is not stopped by switching the factory off: it powers down only once every factory
+    /// robot is saved, and then falls over in ragdoll. Does nothing to a dead Evil Boss.
+    /// </summary>
+    public static void DownEvilBoss(RobotStateController evilBoss) {
+        if (evilBoss == null || evilBoss.CurrentState == RobotState.Dead) {
+            return;
+        }
+
+        // Nothing may wake it up again (an energy tick would put it back to Alive).
+        if (evilBoss.TryGetComponent(out EnergyBot energy)) {
+            energy.SetAutoRecharge(false);
+        }
+
+        if (evilBoss.CurrentState != RobotState.Faint) {
+            evilBoss.UpdateState(RobotState.Faint);
+        }
+
+        evilBoss.ApplyEnemyFaintPose();
+        evilBoss.ReleaseBossIntoRagdoll();
+        if (evilBoss.TryGetComponent(out EvilBossMovementController evilMovement)) {
+            evilMovement.ReleaseFaintRagdoll();
         }
     }
 

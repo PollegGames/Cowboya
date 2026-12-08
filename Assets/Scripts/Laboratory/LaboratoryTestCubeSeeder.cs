@@ -4,7 +4,8 @@ using UnityEngine;
 /// Test tool for the laboratory scene. When this component is enabled, before the rooms and the
 /// visit start, it unlocks the colored-cube room (optionally up to the stats or upgrades room), marks the laboratory
 /// as already visited so the white-cube machine works, and adds colored and white cubes to the
-/// laboratory, so they drop from the chutes like cubes brought back from a level. Disable the component (or its
+/// laboratory, so they drop from the chutes like cubes brought back from a level. With the upgrades room, it also
+/// puts the test cartridges (Wheels, Boxing) next to the Sample cartridge. Disable the component (or its
 /// GameObject) to play the laboratory normally. Does nothing in release builds.
 /// </summary>
 [DefaultExecutionOrder(-1100)] // Before LaboratoryRoom (-1000) decides which rooms are visible.
@@ -21,6 +22,15 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
     [SerializeField] private bool markLaboratoryVisited = true;
     [SerializeField, Min(0)] private int coloredCubesPerColor = 2;
     [SerializeField, Min(0)] private int whiteCubes = 3;
+    [Tooltip("With the upgrades room unlocked: puts the test cartridges (Wheels, Boxing) on the floor next to the "
+        + "Sample cartridge of ROOM_Laboratory_4. The room itself only holds the Sample (Normal) cartridge.")]
+    [SerializeField] private bool spawnTestCartridges = true;
+
+    /// <summary>Test cartridges added next to the Sample cartridge: Resources path and room-local X offset from it.</summary>
+    private static readonly (string ResourcePath, float RoomOffsetX)[] TestCartridges = {
+        ("Prefabs/IntereableObjects/WheelsModification", -2.45f),
+        ("Prefabs/IntereableObjects/BoxingModification", -4.9f)
+    };
 
     /// <summary>Sets the test setup. For tests and tools.</summary>
     public void Configure(bool colorRoom, bool statsRoom, bool visited, int cubesPerColor, int white, bool upgradesRoom = false) {
@@ -45,6 +55,60 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
         }
 
         Seed(progress);
+        if (unlockUpgradesRoom && spawnTestCartridges) {
+            SpawnTestCartridges();
+        }
+    }
+
+    /// <summary>
+    /// Puts the Wheels and Boxing cartridges next to the Sample (Normal) cartridge of the scene, in the same room,
+    /// unless they are already there. Returns how many were added.
+    /// </summary>
+    public int SpawnTestCartridges() {
+        ModificationCartridge[] cartridges = FindObjectsByType<ModificationCartridge>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        ModificationCartridge sample = System.Array.Find(cartridges, c => c.Modification == ModificationId.Normal);
+        if (sample == null) {
+            Debug.LogWarning("[LabTest] No Sample cartridge in the scene: test cartridges not added.", this);
+            return 0;
+        }
+
+        return SpawnTestCartridgesNextTo(sample);
+    }
+
+    /// <summary>
+    /// Puts the Wheels and Boxing cartridges next to <paramref name="sample"/>, in its room, unless that room
+    /// already has them. Returns how many were added.
+    /// </summary>
+    public int SpawnTestCartridgesNextTo(ModificationCartridge sample) {
+        if (sample == null) {
+            return 0;
+        }
+
+        int added = 0;
+        Transform room = sample.transform.parent;
+        ModificationCartridge[] cartridges = room != null
+            ? room.GetComponentsInChildren<ModificationCartridge>(true)
+            : new[] { sample };
+        foreach ((string resourcePath, float offsetX) in TestCartridges) {
+            ModificationCartridge prefab = Resources.Load<ModificationCartridge>(resourcePath);
+            if (prefab == null) {
+                Debug.LogWarning($"[LabTest] Cartridge prefab '{resourcePath}' not found.", this);
+                continue;
+            }
+
+            if (System.Array.Exists(cartridges, c => c.Modification == prefab.Modification)) {
+                continue;
+            }
+
+            ModificationCartridge cartridge = Instantiate(prefab, room);
+            cartridge.name = prefab.name;
+            cartridge.transform.localPosition = sample.transform.localPosition + new Vector3(offsetX, 0f, 0f);
+            cartridge.transform.localRotation = sample.transform.localRotation;
+            added++;
+        }
+
+        Debug.Log($"[LabTest] {added} test cartridge(s) added next to the Sample cartridge.", this);
+        return added;
     }
 
     /// <summary>Applies the test setup to the given laboratory state. The visit must not have started.</summary>

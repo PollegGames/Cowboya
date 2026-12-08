@@ -67,6 +67,28 @@ public class JointBreaker : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Finds the JointBreaker of a robot: on its root, or else on its puppet child (Boss, Worker, Security,
+    /// Player keep it on their puppet). A root-only lookup misses those and leaves a recycled dead robot in pieces.
+    /// </summary>
+    public static JointBreaker FindOn(GameObject robot)
+    {
+        if (robot == null)
+            return null;
+
+        return robot.TryGetComponent(out JointBreaker onRoot)
+            ? onRoot
+            : robot.GetComponentInChildren<JointBreaker>(true);
+    }
+
+    /// <summary>
+    /// Re-attaches every joint of a robot reused from the pool (a dead one had them broken).
+    /// </summary>
+    public static void RestoreOn(GameObject robot)
+    {
+        FindOn(robot)?.RestoreAll();
+    }
+
     public void BreakAll()
     {
         foreach (var joint in allJoints2D)

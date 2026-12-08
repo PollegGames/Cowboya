@@ -11,7 +11,7 @@ using UnityEngine;
 public class RobotWheelDrive : MonoBehaviour {
     [Header("Kit")]
     [SerializeField, Tooltip("Wheels mounted: the robot rolls. Off: the wheels are hidden and the robot walks.")]
-    private bool wheelsOn = true;
+    private bool wheelsOn = false;
 
     [Header("References")]
     [SerializeField, Tooltip("Joints holding the wheels: on the foot, connected body = the wheel.")]
@@ -32,6 +32,11 @@ public class RobotWheelDrive : MonoBehaviour {
     private bool brakeWhenIdle = true;
     [SerializeField, Min(0f), Tooltip("Seconds without a Drive call before the motors let go (faint, machine hold).")]
     private float releaseDelay = 0.15f;
+
+    [Header("Energy")]
+    [SerializeField, Min(0f), Tooltip("Energy spent per second while rolling (replaces the walk cost, 0.25). High on purpose: "
+        + "rolling drains the energy, so the player needs energy upgrades to travel on wheels.")]
+    private float rollingEnergyCostPerSecond = 2f;
 
     [Header("Jump")]
     [SerializeField, Min(0f), Tooltip("Upward speed given to the whole body on a jump, when a wheel touches something. 0 = no jump.")]
@@ -62,6 +67,9 @@ public class RobotWheelDrive : MonoBehaviour {
 
     /// <summary>True while the wheels are mounted: the robot rolls instead of walking.</summary>
     public bool WheelsOn => wheelsOn;
+
+    /// <summary>Energy spent per second while rolling (used by <see cref="EnergyBot"/> instead of the walk cost).</summary>
+    public float RollingEnergyCostPerSecond => rollingEnergyCostPerSecond;
 
     private void Awake() {
         if (robotState == null)

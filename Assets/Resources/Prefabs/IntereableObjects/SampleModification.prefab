@@ -141,7 +141,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f9ddf719d59dae4cba02ebda6be844e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game::ModificationCartridge
-  modification: 1
+  modification: 0
   frequency: 10
   dampingRatio: 0.9
   maxForce: 2000

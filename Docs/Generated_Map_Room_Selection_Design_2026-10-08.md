@@ -49,7 +49,7 @@ Every generated Spawning POI provides a worker-spawner location. Enemy initializ
 
 ## Capacity and Configuration
 
-Start and End cannot also be POIs. Effective POI count is the configured count clamped to the Work cells available after Start and End. Negative requests produce zero POIs and a warning; requests above capacity are clamped with a warning. Remaining non-path, non-POI cells stay as Work cells.
+Start and End cannot also be POIs. On grids at least three columns wide, one inner column is reserved as the lift column (one lift room per floor) before POIs are placed, and lifts never replace a POI. Effective POI count is the configured count clamped to the Work cells available after Start, End and the lift column, i.e. `width * height - 2 - height`. Negative requests produce zero POIs and a warning; requests above capacity are clamped with a warning. Remaining non-path, non-POI cells stay as Work cells.
 
 `RunMapConfigSO` no longer contains `blockedCount`. The run-setup screen no longer displays or validates a Blocked Cells field. Dynamic level growth may increase dimensions, POIs, workers, and enemies, but never creates blocked cells.
 

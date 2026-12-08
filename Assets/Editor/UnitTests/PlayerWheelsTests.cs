@@ -97,6 +97,7 @@ public class PlayerWheelsTests {
             ground.transform.position = new Vector3(0f, groundTop - 0.5f, 0f);
 
             Invoke(drive, "Awake");
+            drive.SetWheelsOn(true); // As the Wheels cartridge does.
             Invoke(player.GetComponentInChildren<IgnoreCollision>(), "Start");
             WheelKneeBend knees = player.GetComponent<WheelKneeBend>();
             Assert.IsNotNull(knees);
@@ -142,8 +143,11 @@ public class PlayerWheelsTests {
             var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath), scene);
             RobotWheelDrive drive = player.GetComponent<RobotWheelDrive>();
             Invoke(drive, "Awake");
-            Assert.IsTrue(drive.WheelsOn, "the player starts on wheels for now");
+            Assert.IsFalse(drive.WheelsOn, "the player walks until the Wheels cartridge is installed");
+            foreach (WheelJoint2D joint in drive.Wheels)
+                Assert.IsFalse(joint.connectedBody.gameObject.activeSelf, "no wheels before the cartridge");
 
+            drive.SetWheelsOn(true);
             drive.SetWheelsOn(false);
             Assert.IsFalse(drive.WheelsOn);
             foreach (WheelJoint2D joint in drive.Wheels) {
@@ -165,6 +169,90 @@ public class PlayerWheelsTests {
             }
         } finally {
             EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
+    public void WheelsCartridge_IsBakedFromItsDrawing_RoomOnlyHoldsTheSample() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ModificationMachinePrefabBaker.WheelsCartridgePrefabPath);
+        Assert.IsNotNull(prefab, "WheelsModification.prefab not baked");
+        Assert.AreEqual(ModificationId.Wheels, prefab.GetComponent<ModificationCartridge>().Modification);
+        Sprite sprite = prefab.GetComponentInChildren<SpriteRenderer>().sprite;
+        Assert.AreEqual(ModificationMachinePrefabBaker.ArtFolder + "WheelsModification.png", AssetDatabase.GetAssetPath(sprite));
+
+        GameObject sample = AssetDatabase.LoadAssetAtPath<GameObject>(ModificationMachinePrefabBaker.CartridgePrefabPath);
+        Assert.AreEqual(sample.transform.localScale.x, prefab.transform.localScale.x, 0.001f, "same size as the Sample cartridge");
+        Assert.AreEqual(ModificationId.Normal, sample.GetComponent<ModificationCartridge>().Modification,
+            "the SampleModification cartridge is the Normal one: it takes the wheels off");
+
+        GameObject room = AssetDatabase.LoadAssetAtPath<GameObject>(ModificationMachinePrefabBaker.RoomPath);
+        var kinds = room.GetComponentsInChildren<ModificationCartridge>(true).Select(c => c.Modification).ToList();
+        CollectionAssert.AreEqual(new[] { ModificationId.Normal }, kinds,
+            "the room only holds the Sample cartridge: LaboratoryTestCubeSeeder adds Wheels and Boxing");
+    }
+
+    [Test]
+    public void LabTestSeeder_PutsWheelsAndBoxingNextToTheSampleCartridge_Once() {
+        Scene scene = EditorSceneManager.NewPreviewScene();
+        var seederObject = new GameObject("Seeder");
+        try {
+            var room = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModificationMachinePrefabBaker.RoomPath), scene);
+            SceneManager.MoveGameObjectToScene(seederObject, scene);
+            LaboratoryTestCubeSeeder seeder = seederObject.AddComponent<LaboratoryTestCubeSeeder>();
+            ModificationCartridge sampleCartridge = room.GetComponentsInChildren<ModificationCartridge>(true)
+                .Single(c => c.Modification == ModificationId.Normal);
+
+            Assert.AreEqual(2, seeder.SpawnTestCartridgesNextTo(sampleCartridge));
+            Assert.AreEqual(0, seeder.SpawnTestCartridgesNextTo(sampleCartridge), "already there");
+
+            ModificationCartridge[] cartridges = room.GetComponentsInChildren<ModificationCartridge>(true);
+            CollectionAssert.AreEquivalent(new[] { ModificationId.Normal, ModificationId.Wheels, ModificationId.Boxing },
+                cartridges.Select(c => c.Modification).ToArray());
+            Transform sample = sampleCartridge.transform;
+            foreach (ModificationCartridge cartridge in cartridges) {
+                Assert.AreEqual(sample.parent, cartridge.transform.parent, "in the same room");
+                Assert.AreEqual(sample.localPosition.y, cartridge.transform.localPosition.y, 0.001f);
+                Assert.AreEqual(sample.localPosition.z, cartridge.transform.localPosition.z, 0.001f, "on the same floor");
+                Assert.LessOrEqual(cartridge.transform.localPosition.x, sample.localPosition.x, "left of the Sample cartridge");
+            }
+        } finally {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
+    public void ApplyBody_WheelsMountsThem_NormalRemovesThem_SampleChangesNothing() {
+        Scene scene = EditorSceneManager.NewPreviewScene();
+        try {
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath), scene);
+            RobotWheelDrive drive = player.GetComponent<RobotWheelDrive>();
+            Invoke(drive, "Awake");
+
+            Assert.IsFalse(RobotModifications.ApplyBody(ModificationId.Normal, player), "already walking");
+            Assert.IsTrue(RobotModifications.ApplyBody(ModificationId.Wheels, player));
+            Assert.IsTrue(drive.WheelsOn);
+            Assert.IsFalse(RobotModifications.ApplyBody(ModificationId.Wheels, player), "already on wheels");
+            Assert.IsFalse(RobotModifications.ApplyBody(ModificationId.Sample, player));
+            Assert.IsTrue(drive.WheelsOn, "the Sample cartridge keeps the wheels");
+            Assert.IsTrue(RobotModifications.ApplyBody(ModificationId.Normal, player));
+            Assert.IsFalse(drive.WheelsOn);
+        } finally {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
+    public void RunStats_RemembersTheBodyModifications_UntilTheRunIsReset() {
+        var stats = ScriptableObject.CreateInstance<PlayerRunStats>();
+        try {
+            RobotModifications.Record(stats.BodyModifications, ModificationId.Wheels);
+            RobotModifications.Record(stats.BodyModifications, ModificationId.Boxing);
+            stats.BeginLevel();
+            CollectionAssert.AreEquivalent(new[] { ModificationId.Wheels, ModificationId.Boxing }, stats.BodyModifications, "kept from one level to the next");
+            stats.Reset();
+            CollectionAssert.IsEmpty(stats.BodyModifications);
+        } finally {
+            Object.DestroyImmediate(stats);
         }
     }
 

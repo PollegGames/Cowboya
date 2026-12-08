@@ -427,7 +427,7 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         brain.ResetPlanningCache();
         state.Stats = new EnemyRobotFactory().CreateRobot();
         state.Stats.RobotName = $"Collector {assignment.MissionId}";
-        collector.GetComponent<JointBreaker>()?.RestoreAll();
+        JointBreaker.RestoreOn(collector);
         PositionCollectorAtSpawn(collector);
 
         activeMission = assignment;

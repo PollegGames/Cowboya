@@ -7,6 +7,7 @@ using UnityEngine;
 /// Point 36 of Docs/A_Corriger.md: the Boss and the Evil Boss share one ragdoll rule.
 /// Neither goes ragdoll (grabbed, fainted) until every factory robot is saved; then both do.
 /// Death is not covered: a dead boss always goes ragdoll.
+/// The Evil Boss ignores the factory power: saving every robot is what downs it.
 /// </summary>
 public class BossRagdollRuleTests {
     public enum BossKind {
@@ -131,6 +132,31 @@ public class BossRagdollRuleTests {
 
         Assert.AreEqual(RobotState.Alive, liveBoss.CurrentState);
         Assert.IsTrue(liveBinder.enabled);
+    }
+
+    [Test]
+    public void Refresh_DownsALiveEvilBossOnlyOnceEveryRobotIsSaved() {
+        RobotStateController evil = CreateBoss(BossKind.EvilBoss, out Rigidbody2D body, out SimplePuppetBinder binder);
+
+        BossRagdollRule.RefreshDownedBosses();
+        Assert.AreEqual(RobotState.Alive, evil.CurrentState, "The Evil Boss keeps fighting while a robot is still to save.");
+
+        allSaved = true;
+        BossRagdollRule.RefreshDownedBosses();
+
+        Assert.AreEqual(RobotState.Faint, evil.CurrentState);
+        Assert.IsFalse(binder.enabled, "Downed, the Evil Boss goes ragdoll.");
+        Assert.IsFalse(IsRotationFrozen(body));
+    }
+
+    [Test]
+    public void DownEvilBoss_LeavesADeadEvilBossDead() {
+        RobotStateController evil = CreateBoss(BossKind.EvilBoss, out _, out _);
+        evil.UpdateState(RobotState.Dead);
+
+        BossRagdollRule.DownEvilBoss(evil);
+
+        Assert.AreEqual(RobotState.Dead, evil.CurrentState);
     }
 
     // ---- Death ----

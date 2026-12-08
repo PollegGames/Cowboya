@@ -42,6 +42,9 @@ public static class EvilBossPrefabBuilder {
     /// <summary>Push given by one strike (the player's is 150, 200).</summary>
     public static readonly Vector2 StrikePushForce = new Vector2(400f, 350f);
 
+    /// <summary>How far past the knee (bone units) the shin sprite goes, tucked under the thigh.</summary>
+    public const float KneeOverlap = 0.12f;
+
     private const string EnemyTag = "Enemy";
     private const string EnemyLayerName = "Enemy";
     private const string PlayerTag = "Player";
@@ -142,6 +145,8 @@ public static class EvilBossPrefabBuilder {
         try {
             // The Evil Boss walks: no wheel kit from the player.
             PlayerWheelsPrefabBuilder.RemoveWheelKit(player);
+            // Nor the boxing gloves.
+            PlayerBoxingGlovesBuilder.RemoveGloveKit(player);
             // The cowboy's body is where its bone colliders are (its sprites sit in PSD canvas space and are
             // moved onto the bones by skinning). The drawn body without the horns is fitted onto it.
             Rect cowboyFigure = MeasureCowboyBody(player.transform);
@@ -436,6 +441,9 @@ public static class EvilBossPrefabBuilder {
             part.rotation = rotation;
             part.localScale = Vector3.one;
             part.name = spriteName + "_" + slot.CowboyObject.Trim();
+            if (IsShinBone(slot.Bone)) {
+                ExtendShinToKnee(part, bone);
+            }
         }
 
         UnityEngine.Object.DestroyImmediate(spritesRoot.gameObject);
@@ -585,6 +593,50 @@ public static class EvilBossPrefabBuilder {
         }
 
         root.transform.localScale = new Vector3(targetScale, targetScale, 1f);
+    }
+
+    private static bool IsShinBone(string boneName) {
+        return boneName == "LFoot_Bone" || boneName == "RFoot_Bone";
+    }
+
+    /// <summary>
+    /// Stretches every shin sprite of <paramref name="root"/> up to its knee (see <see cref="ExtendShinToKnee"/>).
+    /// Safe to run again: the result only depends on the sprite and the bone collider.
+    /// </summary>
+    public static void ExtendShinsToKnees(GameObject root) {
+        foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>(true)) {
+            Transform bone = renderer.transform.parent;
+            if (bone != null && IsShinBone(bone.name) && renderer.sprite != null
+                && renderer.sprite.name.StartsWith("EvilBoss_Shin")) {
+                ExtendShinToKnee(renderer.transform, bone);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The drawn shin is shorter than the shin bone: centred on it, it leaves a gap under the thigh. Its foot
+    /// end stays where centring put it and its top is stretched up to the knee (the bone's origin), a little
+    /// past it (<see cref="KneeOverlap"/>) so it tucks under the thigh even when the knee bends.
+    /// </summary>
+    private static void ExtendShinToKnee(Transform part, Transform bone) {
+        var renderer = part.GetComponent<SpriteRenderer>();
+        BoxCollider2D box = bone.GetComponents<BoxCollider2D>().FirstOrDefault(b => !b.isTrigger);
+        if (renderer == null || renderer.sprite == null || box == null) {
+            return;
+        }
+
+        float length = renderer.sprite.bounds.size.y;
+        Vector2 up = part.localRotation * Vector2.up;
+        if (Vector2.Dot(-box.offset, up) < 0f) {
+            // The drawing's top must point to the knee: never stretch toward the foot.
+            return;
+        }
+
+        Vector2 foot = box.offset - up * (length * 0.5f);
+        float reach = Vector2.Dot(-foot, up) + KneeOverlap;
+        Vector2 center = foot + up * (reach * 0.5f);
+        part.localPosition = new Vector3(center.x, center.y, part.localPosition.z);
+        part.localScale = new Vector3(1f, reach / length, 1f);
     }
 
     private static void AssignToEnemyManager() {

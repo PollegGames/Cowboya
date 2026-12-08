@@ -81,7 +81,10 @@ public class EvilBossBrain : MonoBehaviour {
     [SerializeField, Min(0f), Tooltip("Seconds the player is held up before being thrown.")]
     private float grabHoldDuration = 1.6f;
 
+    private const float SavedCheckInterval = 1f;
+
     private Phase phase = Phase.Idle;
+    private float nextSavedCheckTime;
     private float phaseStartTime;
     private float nextAttackTime;
     private CowboyArmSide attackArm = CowboyArmSide.Right;
@@ -162,6 +165,15 @@ public class EvilBossBrain : MonoBehaviour {
     private void Update() {
         if (input == null) {
             return;
+        }
+
+        if (stateController != null && stateController.CurrentState == RobotState.Alive
+            && Time.time >= nextSavedCheckTime) {
+            // Saving every factory robot is what brings the Evil Boss down (the factory power does not).
+            nextSavedCheckTime = Time.time + SavedCheckInterval;
+            if (BossRagdollRule.AreAllFactoryRobotsSaved()) {
+                BossRagdollRule.DownEvilBoss(stateController);
+            }
         }
 
         if (stateController != null && stateController.CurrentState != RobotState.Alive) {

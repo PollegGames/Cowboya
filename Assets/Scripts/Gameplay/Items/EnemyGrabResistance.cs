@@ -93,6 +93,28 @@ public static class EnemyGrabResistance
     }
 
     /// <summary>
+    /// Robots the player cannot walk through while holding them: the Follower, the Boss and the Evil Boss.
+    /// </summary>
+    public static bool IsSolidWhenHeld(EnemyGrabResistanceType type)
+    {
+        return type == EnemyGrabResistanceType.Follower || IsBossClass(type);
+    }
+
+    /// <summary>
+    /// Whether a held robot keeps its puppet pose instead of going ragdoll. The Follower always does;
+    /// bosses do until every factory robot is saved (see <see cref="BossRagdollRule"/>).
+    /// </summary>
+    public static bool KeepsPoseWhenHeld(EnemyGrabResistanceType type, bool allFactoryRobotsSaved)
+    {
+        if (type == EnemyGrabResistanceType.Follower)
+        {
+            return true;
+        }
+
+        return IsBossClass(type) && BossRagdollRule.KeepsPose(true, allFactoryRobotsSaved);
+    }
+
+    /// <summary>
     /// Maps a robot role to the resistance type it uses when grabbed.
     /// </summary>
     public static EnemyGrabResistanceType FromRole(RobotRole role)

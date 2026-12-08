@@ -43,6 +43,9 @@ public class PlayerSpawner : MonoBehaviour, IPlayerSpawner
         // A new level starts: drop the max energy bought at the battery machine for the previous one.
         if (runStats != null)
             runStats.BeginLevel();
+        // Keep the body modifications (wheels, boxing gloves) installed earlier in the run.
+        if (runStats != null)
+            RobotModifications.ApplyBodies(runStats.BodyModifications, playerInstance);
         // Apply stats before gameplay so HUD and AI use updated values
         if (runStats != null && runStats.HasValues)
         {

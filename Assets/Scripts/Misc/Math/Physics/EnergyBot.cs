@@ -8,6 +8,10 @@ public class EnergyBot : MonoBehaviour
     [SerializeField] private RobotStateController stateController;
     [SerializeField] private RobotStats stats;
     [SerializeField] private PlayerBrain playerBrain;
+    [SerializeField, Tooltip("Wheel kit: while mounted, moving costs its rolling cost instead of the walk cost.")]
+    private RobotWheelDrive wheelDrive;
+    [SerializeField, Tooltip("Boxing gloves: while on, a punch costs the glove cost instead of the bare punch cost.")]
+    private RobotBoxingGloves boxingGloves;
 
     [Header("Energy Settings")]
     [SerializeField] private bool consumeEnergy = true;
@@ -49,6 +53,10 @@ public class EnergyBot : MonoBehaviour
         if (playerBrain == null)
             playerBrain = GetComponent<PlayerBrain>();
         playerControlled = playerBrain != null;
+        if (wheelDrive == null)
+            wheelDrive = GetComponent<RobotWheelDrive>();
+        if (boxingGloves == null)
+            boxingGloves = GetComponent<RobotBoxingGloves>();
         if (stats == null && stateController != null)
             stats = stateController.Stats;
         SyncRechargeRateFromStats();
@@ -188,21 +196,29 @@ public class EnergyBot : MonoBehaviour
         switch (action)
         {
             case EnergyAction.Walk:
-                return walkEnergyCostPerSecond * timeFactor;
+                return WalkCostPerSecond * timeFactor;
             case EnergyAction.Jump:
                 return jumpEnergyCost;
             case EnergyAction.Crouch:
                 return crouchEnergyCostPerSecond * timeFactor;
             case EnergyAction.Attack:
-                return stats != null
-                        ? stats.AttackEnergyCost
-                        : 0f;
+                return AttackCost;
             case EnergyAction.Grab:
                 return grabEnergyCost;
             default:
                 return 0f;
         }
     }
+
+    /// <summary>Energy spent per second while moving: the rolling cost on wheels, else the walk cost.</summary>
+    public float WalkCostPerSecond => wheelDrive != null && wheelDrive.WheelsOn
+        ? wheelDrive.RollingEnergyCostPerSecond
+        : walkEnergyCostPerSecond;
+
+    /// <summary>Energy spent by a punch: the glove cost with the boxing gloves on, else the stats' attack cost.</summary>
+    public float AttackCost => boxingGloves != null && boxingGloves.GlovesOn
+        ? boxingGloves.GloveAttackEnergyCost
+        : (stats != null ? stats.AttackEnergyCost : 0f);
 
     private void ApplyEnergyChange(float delta)
     {
@@ -307,7 +323,7 @@ public class EnergyBot : MonoBehaviour
 
     private float GetFaintRecoveryThreshold()
     {
-        float attackCost = stats != null ? stats.AttackEnergyCost : 0f;
-        return Mathf.Max(faintRecoveryEnergy, attackCost);
+        // Back on its feet with at least one punch's worth of energy (a gloved punch costs more).
+        return Mathf.Max(faintRecoveryEnergy, AttackCost);
     }
 }

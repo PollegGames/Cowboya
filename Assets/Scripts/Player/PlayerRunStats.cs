@@ -24,6 +24,11 @@ public class PlayerRunStats : ScriptableObject
     public int Gears;
     /// <summary>Max energy bought for the current level only; cleared by <see cref="BeginLevel"/>.</summary>
     public float LevelMaxEnergyBonus;
+    /// <summary>
+    /// Body modifications installed by the modification machine (Wheels and Boxing can both be there); kept for
+    /// the rest of the run. Empty = normal body.
+    /// </summary>
+    public System.Collections.Generic.List<ModificationId> BodyModifications = new System.Collections.Generic.List<ModificationId>();
     /// <summary>Raised when <see cref="Gears"/> changes.</summary>
     public event System.Action GearsChanged;
     private bool hasValues;
@@ -192,6 +197,7 @@ public class PlayerRunStats : ScriptableObject
         BossesKilled = 0;
         Gears = 0;
         LevelMaxEnergyBonus = 0f;
+        BodyModifications.Clear();
         appliedMaxHealthBonus = 0f;
         appliedMaxEnergyBonus = 0f;
         appliedEnergyRechargeBonus = 0f;

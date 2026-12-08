@@ -2,13 +2,13 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Cartridge of the modification machine (SampleModification for now). Picked up and carried like a junk;
+/// Cartridge of the modification machine (SampleModification = Normal, WheelsModification = Wheels, BoxingModification = Boxing). Picked up and carried like a junk;
 /// brought to the slot in the middle of the machine, it is plugged in (<see cref="ModificationMachine"/>).
 /// Plugged, it can be pulled out again while the machine waits for the player.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D), typeof(TargetJoint2D))]
 public sealed class ModificationCartridge : MonoBehaviour, IGrabbable, IGrabControllerDetachReceiver, IHandHeld {
-    [SerializeField] private ModificationId modification = ModificationId.Sample;
+    [SerializeField] private ModificationId modification = ModificationId.Normal;
 
     [Header("Target Joint Settings")]
     [SerializeField, Range(5f, 15f)] private float frequency = 10f;

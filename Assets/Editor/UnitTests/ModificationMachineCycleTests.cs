@@ -166,4 +166,15 @@ public class ModificationMachineCycleTests {
         Assert.IsFalse(ModificationMachine.IsInsideRect(new Vector2(11.1f, 2f), center, size));
         Assert.IsFalse(ModificationMachine.IsInsideRect(new Vector2(10f, 0.4f), center, size));
     }
+
+    [Test]
+    public void LiftAboveGround_FeetInTheFloor_RaisesThemJustAboveIt() {
+        // Ejected wheels at the foot tip, inside the floor slab (top 1.79): the player goes up so they sit on it.
+        Assert.AreEqual(0.97f, ModificationMachine.LiftAboveGround(lowestPoint: 0.87f, groundTop: 1.79f, clearance: 0.05f), 1e-4f);
+    }
+
+    [Test]
+    public void LiftAboveGround_AlreadyAboveTheGround_DoesNotMove() {
+        Assert.AreEqual(0f, ModificationMachine.LiftAboveGround(lowestPoint: 2.5f, groundTop: 1.79f, clearance: 0.05f));
+    }
 }

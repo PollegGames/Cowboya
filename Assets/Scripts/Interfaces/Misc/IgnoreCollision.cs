@@ -10,7 +10,8 @@ public class IgnoreCollision : MonoBehaviour {
     List<Collider2D> colliders = new List<Collider2D> ();
     void Start () {
         foreach (var coll in GetComponentsInChildren<Collider2D> ()) {
-            colliders.Add (coll);
+            if (!colliders.Contains (coll))
+                colliders.Add (coll);
         }
         for (int i = 0; i < colliders.Count; i++) {
             for (int k = i + 1; k < colliders.Count; k++) {

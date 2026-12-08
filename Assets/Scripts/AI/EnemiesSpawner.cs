@@ -683,7 +683,8 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
     private void PrepareSkeleton(GameObject go)
     {
-        go.GetComponent<JointBreaker>()?.RestoreAll();
+        // The JointBreaker lives on the puppet child: a root-only lookup left a recycled dead Boss in pieces.
+        JointBreaker.RestoreOn(go);
 
         var bodyLimiter = go.GetComponent<BodyJointLimiter>();
         if (bodyLimiter != null)
@@ -702,17 +703,8 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
     private void HandleAllMachinesOff()
     {
-        // The Evil Boss has no Heart: it faints like the Boss when the factory goes dark.
-        if (BossIsEvil)
-        {
-            var evilState = bossInstance.GetComponent<RobotStateController>();
-            if (evilState != null && evilState.CurrentState == RobotState.Alive)
-            {
-                evilState.UpdateState(RobotState.Faint);
-                evilState.ApplyEnemyFaintPose();
-            }
-        }
-
+        // The Evil Boss ignores the factory going dark: it only falls once every factory robot is saved
+        // (BossRagdollRule.DownEvilBoss).
         var hearts = FindObjectsByType<RobotHeartNew>(FindObjectsSortMode.None);
         foreach (var heart in hearts)
         {

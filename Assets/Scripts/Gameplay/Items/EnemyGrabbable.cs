@@ -261,18 +261,26 @@ public class EnemyGrabbable : MonoBehaviour, IGrabbable, IGrabContextReceiver,
     }
 
     /// <summary>
-    /// True for the Boss and the Evil Boss: while held they keep colliding with whoever holds them,
-    /// so they cannot be walked through like the other robots.
+    /// True for the Follower, the Boss and the Evil Boss: while held they keep colliding with whoever
+    /// holds them, so they cannot be walked through like the other robots.
     /// </summary>
-    public bool StaysSolidWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType());
+    public bool StaysSolidWhenHeld => EnemyGrabResistance.IsSolidWhenHeld(ResolveResistanceType());
 
     /// <summary>
-    /// True for the Boss and the Evil Boss while some factory robot is still to save: while held their
-    /// puppet keeps driving the pose and their rotation stays frozen, so they do not go ragdoll
-    /// (see <see cref="BossRagdollRule"/>). Solidity (<see cref="StaysSolidWhenHeld"/>) does not change.
+    /// True for the Follower, and for the Boss and the Evil Boss while some factory robot is still to save:
+    /// while held their puppet keeps driving the pose and their rotation stays frozen, so they do not go
+    /// ragdoll (see <see cref="BossRagdollRule"/>). Solidity (<see cref="StaysSolidWhenHeld"/>) does not change.
     /// </summary>
-    public bool KeepsPoseWhenHeld => EnemyGrabResistance.IsBossClass(ResolveResistanceType())
-        && BossRagdollRule.KeepsPose(true, BossRagdollRule.AreAllFactoryRobotsSaved());
+    public bool KeepsPoseWhenHeld
+    {
+        get
+        {
+            EnemyGrabResistanceType type = ResolveResistanceType();
+            // Only bosses need the scene scan for saved robots.
+            bool allSaved = EnemyGrabResistance.IsBossClass(type) && BossRagdollRule.AreAllFactoryRobotsSaved();
+            return EnemyGrabResistance.KeepsPoseWhenHeld(type, allSaved);
+        }
+    }
 
     /// <summary>
     /// Forces a resistance type (Auto = follow the robot role). Applies from the next grab.

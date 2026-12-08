@@ -54,9 +54,53 @@ public class BossFixesTests {
         boss.OnRelease(Vector2.zero);
     }
 
+    [Test]
+    public void SolidWhenHeld_IsTheFollowerAndTheBosses() {
+        Assert.IsTrue(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.Follower));
+        Assert.IsTrue(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.Boss));
+        Assert.IsTrue(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.EvilBoss));
+        Assert.IsFalse(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.SecurityGuard));
+        Assert.IsFalse(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.None));
+        Assert.IsFalse(EnemyGrabResistance.IsSolidWhenHeld(EnemyGrabResistanceType.Auto));
+    }
+
+    [Test]
+    public void KeepsPoseWhenHeld_FollowerAlwaysBossesUntilAllSaved() {
+        Assert.IsTrue(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.Follower, false));
+        Assert.IsTrue(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.Follower, true));
+        Assert.IsTrue(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.Boss, false));
+        Assert.IsFalse(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.Boss, true));
+        Assert.IsFalse(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.SecurityGuard, false));
+        Assert.IsFalse(EnemyGrabResistance.KeepsPoseWhenHeld(EnemyGrabResistanceType.None, false));
+    }
+
+    [Test]
+    public void GrabbedFollower_IsSolidAndKeepsItsPose() {
+        EnemyGrabbable follower = CreateRobot(RobotRole.Follower, out Collider2D followerCollider, out Rigidbody2D body, out SimplePuppetBinder binder);
+        Transform hand = CreateHolder(out Collider2D holderCollider);
+
+        Assert.IsTrue(follower.StaysSolidWhenHeld);
+        Assert.IsTrue(follower.KeepsPoseWhenHeld);
+        follower.OnGrab(hand);
+
+        Assert.IsFalse(Physics2D.GetIgnoreCollision(followerCollider, holderCollider),
+            "The player must not walk through a grabbed Follower.");
+        Assert.IsTrue(binder.enabled, "The Follower puppet must keep driving the pose while held.");
+        Assert.IsTrue(body.freezeRotation, "The Follower must not tumble while held.");
+        follower.OnRelease(Vector2.zero);
+        Assert.IsTrue(binder.enabled, "No ragdoll after release either.");
+    }
+
+    [Test]
+    public void FollowerKeepsItsPose_EvenOnceAllRobotsAreSaved() {
+        BossRagdollRule.AllRobotsSavedOverride = () => true;
+        EnemyGrabbable follower = CreateRobot(RobotRole.Follower, out _, out _, out _);
+
+        Assert.IsTrue(follower.KeepsPoseWhenHeld);
+    }
+
     [TestCase(RobotRole.Worker)]
     [TestCase(RobotRole.SecurityGuard)]
-    [TestCase(RobotRole.Follower)]
     public void GrabbedOtherRobots_StillLetTheHolderThrough(RobotRole role) {
         EnemyGrabbable robot = CreateRobot(role, out Collider2D robotCollider, out _, out _);
         Transform hand = CreateHolder(out Collider2D holderCollider);

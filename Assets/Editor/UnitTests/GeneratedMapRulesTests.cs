@@ -63,7 +63,7 @@ public class GeneratedMapRulesTests {
         yield return new TestCaseData(6, 6, 15, 5f, 4).SetName("Rules_6x6_15POI_GoodMorality");
         yield return new TestCaseData(8, 7, 18, 0f, 5).SetName("Rules_8x7_18POI");
         yield return new TestCaseData(10, 10, 20, 0f, 6).SetName("Rules_MaxSize_10x10_20POI");
-        yield return new TestCaseData(2, 2, 5, 0f, 0).SetName("Rules_TooSmall_2x2_5POI_Clamped");
+        yield return new TestCaseData(3, 2, 5, 0f, 0).SetName("Rules_TooSmall_3x2_5POI_Clamped");
     }
 
     [SetUp]
@@ -251,10 +251,12 @@ public class GeneratedMapRulesTests {
         int blocked = props.Count(p => p.Value.usageType == UsageType.Blocked);
         if (blocked > 0) violations.Add($"{blocked} Blocked rooms (generation must never create any).");
 
-        // 3. POI count: configured count clamped to the cells left after Start and End.
+        // 3. POI count: configured count clamped to the cells left after Start, End and the
+        //    lift column (one lift cell per floor; lifts can never be Start, End or a POI).
         var pois = props.Where(p => p.Value.usageType == UsageType.POI)
             .OrderBy(p => p.Value.POISlot).ToList();
-        int expectedPois = Mathf.Clamp(poiCount, 0, width * height - 2);
+        int liftCells = width >= 3 && height >= 2 ? height : 0;
+        int expectedPois = Mathf.Clamp(poiCount, 0, width * height - 2 - liftCells);
         if (pois.Count != expectedPois)
             violations.Add($"{pois.Count} POI rooms spawned, expected {expectedPois}. Missing slots: [{MissingSlots(pois.Select(p => p.Value.POISlot), expectedPois)}].");
 

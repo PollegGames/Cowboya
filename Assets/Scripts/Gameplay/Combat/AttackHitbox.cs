@@ -44,6 +44,13 @@ public class AttackHitbox : MonoBehaviour
     /// </summary>
     public bool IsActive => isActive;
 
+    /// <summary>Impulse given to what the hitbox strikes (x away from the attacker, y upward).</summary>
+    public Vector2 PushForce
+    {
+        get => pushForce;
+        set => pushForce = value;
+    }
+
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (!isActive) return;

@@ -173,6 +173,27 @@ public class EvilBossTests {
     }
 
     [Test]
+    public void EvilBoss_ShinsReachTheKnees() {
+        GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
+        int shins = 0;
+        foreach (SpriteRenderer renderer in evil.GetComponentsInChildren<SpriteRenderer>(true)) {
+            if (renderer.sprite == null || !renderer.sprite.name.StartsWith("EvilBoss_Shin")) {
+                continue;
+            }
+
+            // In bone space the knee is the origin and the shin hangs along +x: no gap under the thigh.
+            Transform bone = renderer.transform.parent;
+            Bounds local = renderer.sprite.bounds;
+            Vector3 top = renderer.transform.TransformPoint(new Vector3(0f, local.max.y, 0f));
+            float topAlongBone = bone.InverseTransformPoint(top).x;
+            Assert.LessOrEqual(topAlongBone, 0f, $"{renderer.name} stops {topAlongBone:F2} under the knee.");
+            shins++;
+        }
+
+        Assert.AreEqual(2, shins);
+    }
+
+    [Test]
     public void EvilBoss_StandsUpright() {
         GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
         float Center(string bone) {

@@ -190,7 +190,7 @@ public sealed class CollectorPoolLifecycle : MonoBehaviour, IPooledObject {
         if (stateController == null)
             stateController = GetComponent<RobotStateController>();
         if (jointBreaker == null)
-            jointBreaker = GetComponent<JointBreaker>();
+            jointBreaker = JointBreaker.FindOn(gameObject);
         if (puppetBinder == null)
             puppetBinder = GetComponent<SimplePuppetBinder>();
         if (bodyController == null)

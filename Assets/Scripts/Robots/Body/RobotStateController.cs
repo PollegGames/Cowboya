@@ -82,7 +82,7 @@ public class RobotStateController : MonoBehaviour, IPooledObject
         if (healthBot == null)
             healthBot = GetComponent<HealthBot>();
         if (jointBreaker == null)
-            jointBreaker = GetComponent<JointBreaker>();
+            jointBreaker = JointBreaker.FindOn(gameObject);
         if (memory == null)
             memory = GetComponent<RobotMemoryNew>();
         if (bodyController == null)

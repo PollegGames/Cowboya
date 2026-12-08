@@ -65,6 +65,8 @@ public class GridFactory
             eligibleCells[j] = temp;
         }
 
+        ReserveLiftColumn(eligibleCells, gridWidth, gridHeight);
+
         int requestedCount = pointsOfInterestCount;
         int effectiveCount = Mathf.Clamp(requestedCount, 0, eligibleCells.Count);
         if (requestedCount >= FixedPOICount && eligibleCells.Count < FixedPOICount)
@@ -88,6 +90,35 @@ public class GridFactory
             cellDataGrid[poiPositions[i]].cellProperties.poiType = poiType;
         }
 
+    }
+
+    /// <summary>
+    /// Keeps one inner column free of POIs and turns it into lift cells, so every
+    /// floor is linked to the next one without a lift ever replacing a POI.
+    /// The column is the first inner column met in the shuffled list: no extra
+    /// random draw, so seeds stay deterministic. Grids narrower than three
+    /// columns have no inner column and are left unchanged.
+    /// </summary>
+    private void ReserveLiftColumn(List<Vector2> eligibleCells, int gridWidth, int gridHeight)
+    {
+        if (gridWidth < 3 || gridHeight < 2)
+            return;
+
+        int liftX = -1;
+        foreach (var pos in eligibleCells)
+        {
+            if (pos.x > 0 && pos.x < gridWidth - 1)
+            {
+                liftX = (int)pos.x;
+                break;
+            }
+        }
+        if (liftX < 0)
+            return;
+
+        eligibleCells.RemoveAll(pos => (int)pos.x == liftX);
+        for (int y = 0; y < gridHeight; y++)
+            cellDataGrid[new Vector2(liftX, y)].cellProperties.usageType = UsageType.PathToPOI;
     }
 
     public void SolvePaths(
