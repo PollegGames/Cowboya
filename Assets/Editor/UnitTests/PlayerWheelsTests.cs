@@ -9,12 +9,12 @@ using UnityEngine.SceneManagement;
 using UnityEngine.U2D;
 
 /// <summary>
-/// The rolling player (Cowboy_Player_Wheels, built by PlayerWheelsPrefabBuilder): wheel speed ramp, prefab
-/// wiring, and a short physics run in a preview scene (2D physics stepped by hand, the puppet binder and the
+/// The wheel kit of Cowboy_Player (PlayerWheelsPrefabBuilder): wheel speed ramp, prefab wiring, mounting and
+/// removing the wheels, and a short physics run in a preview scene (2D physics stepped by hand, the puppet binder and the
 /// wheel drive ticked by reflection since MonoBehaviours do not run there).
 /// </summary>
 public class PlayerWheelsTests {
-    private const string VariantPath = PlayerWheelsPrefabBuilder.VariantPath;
+    private const string PlayerPath = PlayerWheelsPrefabBuilder.PlayerPrefabPath;
 
     [Test]
     public void StepWheelSpeed_SpeedsUpWithAcceleration() {
@@ -30,11 +30,9 @@ public class PlayerWheelsTests {
     }
 
     [Test]
-    public void Variant_IsCowboyPlayerWithTwoMotorisedWheelsUnderTheFeet() {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(VariantPath);
-        Assert.IsNotNull(prefab, "Run Tools/CowBoya/Player Wheels/2. Build Cowboy_Player_Wheels");
-        Assert.AreEqual(PlayerWheelsPrefabBuilder.PlayerPrefabPath,
-            AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(prefab)), "must stay a variant of the player");
+    public void Player_HasTwoMotorisedWheelsUnderTheFeet_Mounted() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath);
+        Assert.IsNotNull(prefab, "Cowboy_Player not found");
 
         RobotWheelDrive drive = prefab.GetComponent<RobotWheelDrive>();
         Assert.IsNotNull(drive);
@@ -58,8 +56,8 @@ public class PlayerWheelsTests {
     }
 
     [Test]
-    public void Variant_IsDrawnWithPlayerWWOnly_AndKeepsTheSkeleton() {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(VariantPath);
+    public void Player_IsDrawnWithPlayerWWOnly_AndKeepsTheSkeleton() {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath);
         Assert.IsNotNull(prefab);
         foreach (SpriteRenderer renderer in prefab.GetComponentsInChildren<SpriteRenderer>(true)) {
             if (renderer.sprite == null)
@@ -75,10 +73,10 @@ public class PlayerWheelsTests {
     }
 
     [Test]
-    public void Variant_StandsAndRollsBothWays() {
+    public void Player_StandsAndRollsBothWays() {
         Scene scene = EditorSceneManager.NewPreviewScene();
         try {
-            var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(VariantPath), scene);
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath), scene);
             RobotWheelDrive drive = player.GetComponent<RobotWheelDrive>();
             float groundTop = drive.Wheels.Min(j => j.connectedBody.GetComponent<Collider2D>().bounds.min.y) - 0.01f;
             var ground = new GameObject("Ground");
@@ -108,6 +106,39 @@ public class PlayerWheelsTests {
 
             Run(scene, player, drive, -1f, 2f);
             Assert.Less(body.position.x, stopX - 2f, "rolls left");
+        } finally {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
+    public void SetWheelsOn_RemovesAndMountsTheWheels() {
+        Scene scene = EditorSceneManager.NewPreviewScene();
+        try {
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath), scene);
+            RobotWheelDrive drive = player.GetComponent<RobotWheelDrive>();
+            Invoke(drive, "Awake");
+            Assert.IsTrue(drive.WheelsOn, "the player starts on wheels for now");
+
+            drive.SetWheelsOn(false);
+            Assert.IsFalse(drive.WheelsOn);
+            foreach (WheelJoint2D joint in drive.Wheels) {
+                Assert.IsFalse(joint.enabled);
+                Assert.IsFalse(joint.connectedBody.gameObject.activeSelf, "removed wheels are hidden");
+            }
+
+            // A joint restore turns every joint on: the removed wheels stay off.
+            drive.Wheels[0].enabled = true;
+            Invoke(drive, "FixedUpdate");
+            Assert.IsFalse(drive.Wheels[0].enabled);
+
+            drive.SetWheelsOn(true);
+            foreach (WheelJoint2D joint in drive.Wheels) {
+                Assert.IsTrue(joint.enabled);
+                Assert.IsTrue(joint.connectedBody.gameObject.activeSelf);
+                Vector2 axle = joint.transform.TransformPoint(joint.anchor);
+                Assert.AreEqual(0f, Vector2.Distance(axle, joint.connectedBody.transform.position), 0.01f, "mounted back under its foot");
+            }
         } finally {
             EditorSceneManager.ClosePreviewScene(scene);
         }

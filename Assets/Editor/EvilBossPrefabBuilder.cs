@@ -140,6 +140,8 @@ public static class EvilBossPrefabBuilder {
         Dictionary<string, RectInt> rects = FindDrawnParts(out int textureHeight);
         GameObject player = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
         try {
+            // The Evil Boss walks: no wheel kit from the player.
+            PlayerWheelsPrefabBuilder.RemoveWheelKit(player);
             // The cowboy's body is where its bone colliders are (its sprites sit in PSD canvas space and are
             // moved onto the bones by skinning). The drawn body without the horns is fitted onto it.
             Rect cowboyFigure = MeasureCowboyBody(player.transform);

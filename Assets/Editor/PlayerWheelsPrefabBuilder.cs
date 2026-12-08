@@ -2,20 +2,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.U2D;
 using UnityEngine.U2D.Animation;
 
 /// <summary>
-/// Builds the rolling player: a prefab variant of Cowboy_Player (so later changes to the player follow) drawn
-/// with PlayerWW.psd, the cowboy drawing with a wheel under each foot. The PSD keeps the cowboy skeleton
-/// (copied from Cowboy.psd, see <see cref="CopyCowboyRig"/>); each drawn wheel becomes a rigidbody held under
-/// its foot by a motorised <see cref="WheelJoint2D"/>, driven by <see cref="RobotWheelDrive"/>.
+/// Puts the wheel kit in Cowboy_Player: the player is drawn with PlayerWW.psd, the cowboy drawing with a wheel
+/// under each foot. The PSD keeps the cowboy skeleton (copied from Cowboy.psd, see <see cref="CopyCowboyRig"/>);
+/// each drawn wheel becomes a rigidbody held under its foot by a motorised <see cref="WheelJoint2D"/>, driven by
+/// <see cref="RobotWheelDrive"/>, which can mount or remove the wheels at run time (modification machine).
 /// Menu: Tools/CowBoya/Player Wheels. Batch: -executeMethod PlayerWheelsPrefabBuilder.Build
 /// </summary>
 public static class PlayerWheelsPrefabBuilder {
-    public const string VariantPath = "Assets/Resources/Prefabs/Robots/PlayerWithWeels/Cowboy_Player_Wheels.prefab";
     public const string DrawingPath = "Assets/Resources/Prefabs/Robots/PlayerWithWeels/PlayerWW.psd";
     public const string PlayerPrefabPath = "Assets/Resources/Prefabs/Robots/Player/Cowboy_Player.prefab";
     public const string CowboyDrawingPath = "Assets/Resources/Prefabs/Robots/RobotPackage/RobotDrawings/Cowboy/Format PSD/Cowboy.psd";
@@ -101,13 +99,15 @@ public static class PlayerWheelsPrefabBuilder {
         Debug.Log(log.ToString());
     }
 
-    /// <summary>Builds (or rebuilds) the Cowboy_Player_Wheels prefab variant.</summary>
-    [MenuItem("Tools/CowBoya/Player Wheels/2. Build Cowboy_Player_Wheels")]
+    /// <summary>
+    /// Adds (or rebuilds) the wheel kit in Cowboy_Player: PlayerWW.psd sprites, a wheel under each foot and the
+    /// <see cref="RobotWheelDrive"/>, mounted (the player rolls). Any previous kit is removed first.
+    /// </summary>
+    [MenuItem("Tools/CowBoya/Player Wheels/2. Add Wheel Kit To Cowboy_Player")]
     public static void Build() {
-        GameObject basePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         GameObject drawing = AssetDatabase.LoadAssetAtPath<GameObject>(DrawingPath);
-        if (basePrefab == null || drawing == null) {
-            Debug.LogError("[PlayerWheels] Cowboy_Player.prefab or PlayerWW.psd (PSD Importer, character mode) not found.");
+        if (drawing == null) {
+            Debug.LogError("[PlayerWheels] PlayerWW.psd (PSD Importer, character mode) not found.");
             return;
         }
 
@@ -118,10 +118,10 @@ public static class PlayerWheelsPrefabBuilder {
             return;
         }
 
-        var previewScene = EditorSceneManager.NewPreviewScene();
+        GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
         try {
-            var root = (GameObject)PrefabUtility.InstantiatePrefab(basePrefab, previewScene);
-            var log = new StringBuilder("[PlayerWheels] Built " + VariantPath + ":");
+            var log = new StringBuilder("[PlayerWheels] Wheel kit in " + PlayerPrefabPath + ":");
+            RemoveWheelKit(root);
             int swapped = SwapSprites(root, drawnSprites);
             log.Append(" sprites swapped=").Append(swapped);
 
@@ -137,29 +137,56 @@ public static class PlayerWheelsPrefabBuilder {
 
             ApplyDrawingOrder(root, drawing);
 
-            RobotWheelDrive drive = root.GetComponent<RobotWheelDrive>();
-            if (drive == null)
-                drive = root.AddComponent<RobotWheelDrive>();
+            RobotWheelDrive drive = root.AddComponent<RobotWheelDrive>();
             var driveSo = new SerializedObject(drive);
             SerializedProperty wheelsProp = driveSo.FindProperty("wheels");
             wheelsProp.arraySize = joints.Count;
             for (int i = 0; i < joints.Count; i++)
                 wheelsProp.GetArrayElementAtIndex(i).objectReferenceValue = joints[i];
+            driveSo.FindProperty("wheelsOn").boolValue = true;
             driveSo.FindProperty("robotState").objectReferenceValue = root.GetComponent<RobotStateController>();
             driveSo.FindProperty("locomotion").objectReferenceValue = root.GetComponent<RobotLocomotionController>();
             driveSo.ApplyModifiedPropertiesWithoutUndo();
 
-            var locomotionSo = new SerializedObject(root.GetComponent<RobotLocomotionController>());
-            locomotionSo.FindProperty("wheelDrive").objectReferenceValue = drive;
-            locomotionSo.ApplyModifiedPropertiesWithoutUndo();
-
-            root.name = System.IO.Path.GetFileNameWithoutExtension(VariantPath);
-            PrefabUtility.SaveAsPrefabAsset(root, VariantPath, out bool saved);
+            SetLocomotionWheelDrive(root, drive);
+            PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath, out bool saved);
             log.Append(" wheels=").Append(joints.Count).Append(saved ? " saved" : " NOT SAVED");
             Debug.Log(log.ToString());
         } finally {
-            EditorSceneManager.ClosePreviewScene(previewScene);
+            PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    /// <summary>
+    /// Removes the wheel kit from a robot built from Cowboy_Player (the wheels, their joints and the drive).
+    /// Used before adding the kit again, and by robots copied from the player that must walk (Evil Boss).
+    /// </summary>
+    public static void RemoveWheelKit(GameObject root) {
+        foreach (RobotWheelDrive drive in root.GetComponentsInChildren<RobotWheelDrive>(true))
+            Object.DestroyImmediate(drive);
+        foreach (WheelJoint2D joint in root.GetComponentsInChildren<WheelJoint2D>(true)) {
+            if (joint.connectedBody != null)
+                Object.DestroyImmediate(joint.connectedBody.gameObject);
+            Object.DestroyImmediate(joint);
+        }
+
+        Transform puppet = root.transform.Find("Cowboy_Puppet");
+        foreach (string name in new[] { "RWheel", "LWheel" }) {
+            Transform leftover = puppet != null ? puppet.Find(name) : null;
+            if (leftover != null)
+                Object.DestroyImmediate(leftover.gameObject);
+        }
+
+        SetLocomotionWheelDrive(root, null);
+    }
+
+    private static void SetLocomotionWheelDrive(GameObject root, RobotWheelDrive drive) {
+        RobotLocomotionController locomotion = root.GetComponent<RobotLocomotionController>();
+        if (locomotion == null)
+            return;
+        var so = new SerializedObject(locomotion);
+        so.FindProperty("wheelDrive").objectReferenceValue = drive;
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     /// <summary>

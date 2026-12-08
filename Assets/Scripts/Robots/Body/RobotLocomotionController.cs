@@ -162,7 +162,7 @@ public class RobotLocomotionController : MonoBehaviour
     {
         facingRight = !flipped;
 
-        if (wheelDrive != null && wheelDrive.isActiveAndEnabled)
+        if (wheelDrive != null && wheelDrive.isActiveAndEnabled && wheelDrive.WheelsOn)
         {
             HandleWheelMovement(horizontalInput);
             return;
