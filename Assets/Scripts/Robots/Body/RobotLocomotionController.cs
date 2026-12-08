@@ -12,6 +12,9 @@ public class RobotLocomotionController : MonoBehaviour
     [SerializeField] private EnergyBot energyBot;
     [SerializeField] private PlayerBrain playerBrain;
     [SerializeField] private Animator animator;
+    [Tooltip("Optional wheels: when set, the input turns the wheels and the legs stay in the idle pose. "
+        + "Found on this object when empty.")]
+    [SerializeField] private RobotWheelDrive wheelDrive;
 
     [Header("Animator Parameters")]
     [SerializeField] private string directionParameter = "Direction";
@@ -135,6 +138,11 @@ public class RobotLocomotionController : MonoBehaviour
             animator = GetComponentInChildren<Animator>();
         }
 
+        if (wheelDrive == null)
+        {
+            wheelDrive = GetComponent<RobotWheelDrive>();
+        }
+
         if (groundingBody == null && TryGetComponent(out PlayerMovementController movement))
         {
             groundingBody = movement.BodyReference;
@@ -153,6 +161,12 @@ public class RobotLocomotionController : MonoBehaviour
     public void HandleMovement(float horizontalInput, bool flipped)
     {
         facingRight = !flipped;
+
+        if (wheelDrive != null && wheelDrive.isActiveAndEnabled)
+        {
+            HandleWheelMovement(horizontalInput);
+            return;
+        }
 
         float magnitude = Mathf.Abs(horizontalInput);
         bool walking = magnitude > 0f;
@@ -178,6 +192,26 @@ public class RobotLocomotionController : MonoBehaviour
         lastMovementTime = Time.time;
         ApplyAnimatorMovement(directionValue, animatedWalking);
         LogWalkTransitions(walking);
+    }
+
+    /// <summary>
+    /// Rolling robot: the wheels move the body, the walk energy is spent while rolling and the animator
+    /// stays in the idle pose (no steps, no walk grounding).
+    /// </summary>
+    private void HandleWheelMovement(float horizontalInput)
+    {
+        if (Mathf.Abs(horizontalInput) > 0f && !SpendEnergy(EnergyAction.Walk, Time.deltaTime))
+        {
+            horizontalInput = 0f;
+        }
+
+        wheelDrive.Drive(horizontalInput);
+        turning = false;
+        holdingStep = false;
+        wasWalking = false;
+        groundWhileWalking = false;
+        lastMovementTime = Time.time;
+        ApplyAnimatorMovement(0f, false);
     }
 
     /// <summary>
