@@ -15,7 +15,7 @@ public class EnemyGrabResistanceSettings : ScriptableObject
     private EnemyGrabResistanceProfile follower = EnemyGrabResistance.DefaultFollower;
     [SerializeField, Tooltip("Hardest: can only be moved slightly.")]
     private EnemyGrabResistanceProfile boss = EnemyGrabResistance.DefaultBoss;
-    [SerializeField, Tooltip("Evil Boss (morality <= -10): at least as hard as the Boss.")]
+    [SerializeField, Tooltip("Evil Boss (morality <= -1): at least as hard as the Boss.")]
     private EnemyGrabResistanceProfile evilBoss = EnemyGrabResistance.DefaultEvilBoss;
 
     private static EnemyGrabResistanceSettings cachedDefault;

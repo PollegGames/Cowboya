@@ -51,5 +51,5 @@ MonoBehaviour:
   securityReceptionPrefab: {fileID: 7904953425273788862, guid: 6f7d4857918b4df19d58f2374a35e21c, type: 3}
   bossPrefab: {fileID: 3629763386926311630, guid: 44e1caff8543dff4998337e3830d907d, type: 3}
   evilBossPrefab: {fileID: 8699644962182327224, guid: b1b135c427f65d940bbfeb57daea6fc3, type: 3}
-  evilBossMoralityThreshold: -10
+  evilBossMoralityThreshold: -1
   enemiesParent: {fileID: 2678707949269354773}

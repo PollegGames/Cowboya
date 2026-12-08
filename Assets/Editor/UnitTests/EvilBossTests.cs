@@ -20,15 +20,15 @@ public class EvilBossTests {
         createdObjects.Clear();
     }
 
-    // ---- Replacement at -10 morality ----
+    // ---- Replacement at -1 morality ----
 
     [Test]
-    public void ShouldReplaceBoss_FromMinusTenMorality() {
-        Assert.AreEqual(-10f, EvilBossRules.DefaultMoralityThreshold);
-        Assert.IsTrue(EvilBossRules.ShouldReplaceBoss(-10f));
-        Assert.IsTrue(EvilBossRules.ShouldReplaceBoss(-10.5f));
+    public void ShouldReplaceBoss_FromMinusOneMorality() {
+        Assert.AreEqual(-1f, EvilBossRules.DefaultMoralityThreshold);
+        Assert.IsTrue(EvilBossRules.ShouldReplaceBoss(-1f));
+        Assert.IsTrue(EvilBossRules.ShouldReplaceBoss(-1.5f));
         Assert.IsTrue(EvilBossRules.ShouldReplaceBoss(-42f));
-        Assert.IsFalse(EvilBossRules.ShouldReplaceBoss(-9.99f));
+        Assert.IsFalse(EvilBossRules.ShouldReplaceBoss(-0.99f));
         Assert.IsFalse(EvilBossRules.ShouldReplaceBoss(0f));
         Assert.IsFalse(EvilBossRules.ShouldReplaceBoss(5f));
     }
@@ -45,9 +45,10 @@ public class EvilBossTests {
         GameObject evil = LoadPrefab(EvilBossPrefabBuilder.PrefabPath);
         EnemiesSpawner spawner = CreateSpawner(boss, evil);
 
-        Assert.AreSame(evil, spawner.SelectBossPrefab(-10f));
+        Assert.AreSame(evil, spawner.SelectBossPrefab(-1f));
         Assert.AreSame(evil, spawner.SelectBossPrefab(-25f));
-        Assert.AreSame(boss, spawner.SelectBossPrefab(-9f));
+        Assert.AreSame(boss, spawner.SelectBossPrefab(-0.5f));
+        Assert.AreSame(boss, spawner.SelectBossPrefab(0f));
         Assert.AreSame(boss, spawner.SelectBossPrefab(3f));
     }
 
@@ -63,13 +64,13 @@ public class EvilBossTests {
     }
 
     [Test]
-    public void EnemyManager_AssignsEvilBossAndMinusTenThreshold() {
+    public void EnemyManager_AssignsEvilBossAndMinusOneThreshold() {
         GameObject manager = LoadPrefab(EvilBossPrefabBuilder.EnemyManagerPath);
         var spawner = manager.GetComponentInChildren<EnemiesSpawner>(true);
         Assert.IsNotNull(spawner);
         var so = new SerializedObject(spawner);
         Assert.AreSame(LoadPrefab(EvilBossPrefabBuilder.PrefabPath), so.FindProperty("evilBossPrefab").objectReferenceValue);
-        Assert.AreEqual(-10f, spawner.EvilBossMoralityThreshold);
+        Assert.AreEqual(-1f, spawner.EvilBossMoralityThreshold);
     }
 
     [Test]

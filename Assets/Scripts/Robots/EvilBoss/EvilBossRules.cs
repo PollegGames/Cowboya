@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public static class EvilBossRules {
     /// <summary>At or below this morality the Evil Boss appears instead of the Boss.</summary>
-    public const float DefaultMoralityThreshold = -10f;
+    public const float DefaultMoralityThreshold = -1f;
 
     /// <summary>Resources path of the Evil Boss prefab (used when the spawner has no prefab assigned).</summary>
     public const string ResourcePath = "Prefabs/Robots/EvilBoss/EvilBoss";
