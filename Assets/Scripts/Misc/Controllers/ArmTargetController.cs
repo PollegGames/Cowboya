@@ -441,6 +441,12 @@ public class ArmTargetController : MonoBehaviour
             return;
         }
 
+        // A lever pulled with the aim: it moves with the cursor even where the hand cannot reach.
+        if (grabController != null && grabController.GetHeldObject(arm) is IAimDrivenGrab aimDriven)
+        {
+            aimDriven.DriveFromAim(targetTransform.position);
+        }
+
         if (state.DriveInput)
         {
             FollowTarget(solverTarget, targetTransform.position);

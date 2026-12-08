@@ -2,18 +2,22 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Lever of the colored-cube machine. The player grabs it and pulls the hand down: the lever art
-/// flips vertically around a fixed pivot (up = +1 scale, down = -1). When released it springs back up.
+/// Lever of the colored-cube machine. The player grabs it and pulls the aim (cursor / stick) down: the
+/// lever art flips vertically around a fixed pivot (up = +1 scale, down = -1). When released it springs
+/// back up. Driven by the aim, a short downward movement is enough: no need to bend down so the hand
+/// reaches low. Holders without an aim (AI) still pull it with the hand.
 /// Put it on a world-aligned object with a trigger Collider2D on a layer the player can grab.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
-public sealed class UpgradeMachineLever : MonoBehaviour, IGrabbable {
+public sealed class UpgradeMachineLever : MonoBehaviour, IGrabbable, IAimDrivenGrab {
     [Tooltip("Lever art that flips (the Handle mesh).")]
     [SerializeField] private Transform handleVisual;
     [Tooltip("Fixed point the lever flips around.")]
     [SerializeField] private Transform pivot;
     [Tooltip("How far down (world units) the hand moves for a full pull.")]
     [SerializeField, Min(0.01f)] private float pullDistance = 1f;
+    [Tooltip("Aim-driven pull: pull per unit of downward aim, relative to the hand pull. Above 1, a short aim movement pulls the whole lever.")]
+    [SerializeField, Min(0.1f)] private float aimPullGain = 2f;
     [Tooltip("Pull amount (0..1) that triggers the machine.")]
     [SerializeField, Range(0.5f, 1f)] private float triggerThreshold = 0.9f;
     [Tooltip("Pull amount under which the lever can trigger again.")]
@@ -25,6 +29,9 @@ public sealed class UpgradeMachineLever : MonoBehaviour, IGrabbable {
     private bool hasGrabReference;
     private float grabStartHandY;
     private float grabStartPull;
+    private bool aimDriven;
+    private bool hasAimReference;
+    private float grabStartAimY;
     private bool armed = true;
     private bool hasBaseVisual;
     private Vector3 baseLocalPosition;
@@ -84,10 +91,13 @@ public sealed class UpgradeMachineLever : MonoBehaviour, IGrabbable {
         // The grab controller reports the hand through OnAttract (grab anchor), which can differ
         // from grabParent (hold parent): take the reference on the first report to avoid a jump.
         hasGrabReference = false;
+        aimDriven = false;
+        hasAimReference = false;
     }
 
     public void OnAttract(Vector2 attractPoint) {
-        if (!isHeld) {
+        // A player arm drives the lever through DriveFromAim: the hand reports are then ignored.
+        if (!isHeld || aimDriven) {
             return;
         }
 
@@ -103,6 +113,30 @@ public sealed class UpgradeMachineLever : MonoBehaviour, IGrabbable {
     public void OnRelease(Vector2 throwForce) {
         isHeld = false;
         hasGrabReference = false;
+        aimDriven = false;
+        hasAimReference = false;
+    }
+
+    // ---- IAimDrivenGrab ----
+
+    /// <summary>
+    /// Pulls the lever by the downward aim movement since the grab (no jump at the grab), scaled by
+    /// <c>aimPullGain</c>.
+    /// </summary>
+    public void DriveFromAim(Vector2 aimPoint) {
+        if (!isHeld) {
+            return;
+        }
+
+        aimDriven = true;
+        if (!hasAimReference) {
+            hasAimReference = true;
+            grabStartAimY = aimPoint.y;
+            grabStartPull = pull;
+            return;
+        }
+
+        SetPull(grabStartPull + (grabStartAimY - aimPoint.y) * aimPullGain / pullDistance);
     }
 
     // ---- Pull and visual ----

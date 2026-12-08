@@ -229,6 +229,56 @@ public class MachinePowerLeverTests
     }
 
     [Test]
+    public void HandLock_ShortAimMovementDown_SwitchesTheWorkerMachineOff()
+    {
+        FactoryMachine machine = CreateMachine();
+        MachinePowerLever lever = CreateLever(machine, out _);
+        lever.ConfigureSlide(new Vector3(0f, 0.5f, 0f), new Vector3(0f, -0.5f, 0f));
+        lever.SetLeverPosition(0f);
+
+        lever.OnGrab(lever.transform);
+        lever.DriveHandLock(new Vector2(0f, 0f));
+        // A third of the rail is enough with the aim gain.
+        lever.DriveHandLock(new Vector2(0f, -0.35f));
+
+        Assert.IsFalse(machine.IsOn);
+        lever.OnRelease(Vector2.zero);
+    }
+
+    [Test]
+    public void ReleasedPastHalf_FinishesTheThrow_InsteadOfSpringingBack()
+    {
+        FactoryMachine machine = CreateMachine();
+        MachinePowerLever lever = CreateLever(machine, out _);
+        lever.ConfigureSlide(new Vector3(0f, 0.5f, 0f), new Vector3(0f, -0.5f, 0f));
+        lever.SetLeverPosition(0f);
+
+        lever.OnGrab(lever.transform);
+        lever.DriveHandLock(new Vector2(0f, 0f));
+        lever.DriveHandLock(new Vector2(0f, -0.25f)); // ~0.6: past half, not past the OFF threshold.
+        Assert.IsTrue(machine.IsOn);
+
+        lever.OnRelease(Vector2.zero);
+        Assert.IsFalse(machine.IsOn, "Released past half way: the machine switches OFF.");
+    }
+
+    [Test]
+    public void ReleasedBeforeHalf_SpringsBack_MachineStaysOn()
+    {
+        FactoryMachine machine = CreateMachine();
+        MachinePowerLever lever = CreateLever(machine, out _);
+        lever.ConfigureSlide(new Vector3(0f, 0.5f, 0f), new Vector3(0f, -0.5f, 0f));
+        lever.SetLeverPosition(0f);
+
+        lever.OnGrab(lever.transform);
+        lever.DriveHandLock(new Vector2(0f, 0f));
+        lever.DriveHandLock(new Vector2(0f, -0.1f));
+        lever.OnRelease(Vector2.zero);
+
+        Assert.IsTrue(machine.IsOn);
+    }
+
+    [Test]
     public void HandLock_GrabbedLever_KeepsItsDepthInTheMachine()
     {
         Assert.IsTrue(typeof(IHandLock).IsAssignableFrom(typeof(MachinePowerLever)),

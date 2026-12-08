@@ -46,6 +46,10 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
     [SerializeField, Range(0.5f, 1f)] private float offThreshold = 0.8f;
     [Tooltip("Lever position under which the machine switches back ON.")]
     [SerializeField, Range(0f, 0.5f)] private float onThreshold = 0.2f;
+    [Tooltip("Hand-locked lever: lever travel per unit of aim travel. Above 1, a short aim movement throws the whole lever.")]
+    [SerializeField, Min(0.1f)] private float aimTravelGain = 2.5f;
+    [Tooltip("Released past half way, the lever finishes its throw and switches the machine.")]
+    [SerializeField] private bool commitPastHalfOnRelease = true;
     [Tooltip("Lever travel per second when it settles into a position on its own.")]
     [SerializeField, Min(0f)] private float settleSpeed = 4f;
 
@@ -187,6 +191,8 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
     public void OnRelease(Vector2 throwForce)
     {
         _ = throwForce;
+        if (isHeld && commitPastHalfOnRelease)
+            CommitPastHalf();
         isHeld = false;
         hasGrabReference = false;
         handLocked = false;
@@ -217,7 +223,7 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
             return HandLockPoint;
         }
 
-        SetLeverPosition(grabStartPosition + (travel - aimStartTravel));
+        SetLeverPosition(grabStartPosition + (travel - aimStartTravel) * aimTravelGain);
         return HandLockPoint;
     }
 
@@ -293,6 +299,20 @@ public sealed class MachinePowerLever : MonoBehaviour, IGrabbable, IPriorityGrab
 
         position = machine.IsOn ? 0f : 1f;
         ApplyVisual();
+    }
+
+    /// <summary>
+    /// Released past half way: switches the machine to that side, so the lever settles there instead of
+    /// springing back.
+    /// </summary>
+    private void CommitPastHalf()
+    {
+        if (machine == null)
+            return;
+
+        bool wantOn = position < 0.5f;
+        if (machine.IsOn != wantOn)
+            machine.SetState(wantOn);
     }
 
     private float SettleTarget()

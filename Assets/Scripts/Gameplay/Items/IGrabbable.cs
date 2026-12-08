@@ -49,6 +49,16 @@ public interface IHandLock
 }
 
 /// <summary>
+/// A held control moved by the arm's aim point (cursor / stick) rather than by the hand itself, so the
+/// player does not have to bend down for the hand to reach low enough. The hand still follows the aim.
+/// </summary>
+public interface IAimDrivenGrab
+{
+    /// <summary>Moves the control from the aim point of the holding arm.</summary>
+    void DriveFromAim(Vector2 aimPoint);
+}
+
+/// <summary>
 /// An object the player's hand holds rigidly: parented at the hand point, kinematic, with no spring
 /// pulling it, so it stays exactly in the hand instead of lagging behind it.
 /// </summary>

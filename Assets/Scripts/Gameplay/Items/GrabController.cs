@@ -508,6 +508,9 @@ public class CowboyGrabController : MonoBehaviour
         IGrabbable closestOther = null;
         Collider2D closestOtherCollider = null;
         float closestOtherDistance = float.MaxValue;
+        IGrabbable closestHeld = null;
+        Collider2D closestHeldCollider = null;
+        float closestHeldDistance = float.MaxValue;
 
         foreach (Collider2D collider in colliders)
         {
@@ -556,6 +559,20 @@ public class CowboyGrabController : MonoBehaviour
             if (!grabbable.CanBeGrabbed(currentInventory))
                 continue;
 
+            // An object already in a hand sits right where both arms aim: the free hand would grab it
+            // again instead of the object the player reaches for. It only joins it (two-hand hold)
+            // when nothing else is in reach.
+            if (IsHeldByAnyArm(grabbable))
+            {
+                if (distance < closestHeldDistance)
+                {
+                    closestHeldDistance = distance;
+                    closestHeld = grabbable;
+                    closestHeldCollider = collider;
+                }
+                continue;
+            }
+
             // The player cannot take some objects inside a NoGrabZone (cubes on the Worker machine).
             if (IsPlayerController() && NoGrabZone.IsGrabBlocked(grabbable))
                 continue;
@@ -579,7 +596,8 @@ public class CowboyGrabController : MonoBehaviour
             }
         }
 
-        // Priority: badge, then a machine switch close to the hand, then the closest other object.
+        // Priority: badge, then a machine switch close to the hand, then the closest other object, then
+        // the object the other hand already holds.
         if (closestBadge != null)
         {
             return new GrabDetection { Grabbable = closestBadge, SourceCollider = closestBadgeCollider };
@@ -590,7 +608,12 @@ public class CowboyGrabController : MonoBehaviour
             return new GrabDetection { Grabbable = closestSwitch, SourceCollider = closestSwitchCollider };
         }
 
-        return new GrabDetection { Grabbable = closestOther, SourceCollider = closestOtherCollider };
+        if (closestOther != null)
+        {
+            return new GrabDetection { Grabbable = closestOther, SourceCollider = closestOtherCollider };
+        }
+
+        return new GrabDetection { Grabbable = closestHeld, SourceCollider = closestHeldCollider };
     }
 
     /// <summary>NoGrabZones only apply to the player's hands, not to the boss using the same controller.</summary>

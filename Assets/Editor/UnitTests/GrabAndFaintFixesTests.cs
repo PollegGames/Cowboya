@@ -52,6 +52,29 @@ public class GrabAndFaintFixesTests {
     }
 
     [Test]
+    public void Grab_SecondHand_IgnoresTheCubeHeldByTheFirstHand_AndTakesTheOtherOne() {
+        CowboyGrabController controller = CreateGrabber(new Vector2(185f, 0f), out Transform leftHand);
+        Transform rightHand = new GameObject("RightHand").transform;
+        rightHand.SetParent(controller.transform, false);
+        SetPrivateField(controller, "rightHandGrabAnchor", rightHand);
+        SetPrivateField(controller, "rightHandHoldParent", rightHand);
+
+        CubePickup held = CreateCube(leftHand.position);
+        InvokePrivate(held, "Awake");
+        Physics2D.SyncTransforms();
+        Assert.IsTrue(controller.TryGrab(CowboyArmSide.Left));
+
+        // Both arms aim at the same point: the held cube is right under the free hand, the other one is farther.
+        CubePickup other = CreateCube(rightHand.position + new Vector3(0.6f, 0f, 0f));
+        InvokePrivate(other, "Awake");
+        Physics2D.SyncTransforms();
+
+        Assert.IsTrue(controller.TryGrab(CowboyArmSide.Right));
+        Assert.AreSame(other, controller.GetHeldObject(CowboyArmSide.Right));
+        Assert.AreSame(held, controller.GetHeldObject(CowboyArmSide.Left), "The first hand keeps its cube.");
+    }
+
+    [Test]
     public void Grab_Junk_IsHeldExactlyInTheHand_AndFreedOnRelease() {
         CowboyGrabController controller = CreateGrabber(new Vector2(190f, 0f), out Transform hand);
         var junkObject = new GameObject("Junk");

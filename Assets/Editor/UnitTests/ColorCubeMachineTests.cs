@@ -350,6 +350,28 @@ public class ColorCubeMachineTests {
     }
 
     [Test]
+    public void Lever_AimDriven_ShortAimMovementPullsItDown_HandReportsIgnored() {
+        UpgradeMachineLever lever = CreateLever(null, null);
+        int fired = 0;
+        lever.PulledDown += () => fired++;
+
+        lever.OnGrab(lever.transform);
+        lever.DriveFromAim(new Vector2(0f, 0f)); // Reference: no jump.
+        Assert.AreEqual(0f, lever.Pull, 0.001f);
+
+        // The hand cannot go lower (the player stands): its reports no longer drive the lever.
+        lever.OnAttract(new Vector2(0f, 0f));
+        lever.OnAttract(new Vector2(0f, 0f));
+
+        lever.DriveFromAim(new Vector2(0f, -0.5f)); // Half the pull distance is a full pull with the aim gain.
+        Assert.AreEqual(1f, lever.Pull, 0.001f);
+        Assert.AreEqual(1, fired);
+
+        lever.OnRelease(Vector2.zero);
+        Assert.IsFalse(lever.IsHeld);
+    }
+
+    [Test]
     public void Lever_FlipsTheArtAroundThePivot() {
         var body = new GameObject("Body");
         created.Add(body);
