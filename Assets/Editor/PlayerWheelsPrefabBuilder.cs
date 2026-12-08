@@ -346,7 +346,9 @@ public static class PlayerWheelsPrefabBuilder {
         joint.anchor = footBone.InverseTransformPoint(wheel.transform.position);
         joint.connectedAnchor = Vector2.zero;
         JointSuspension2D suspension = joint.suspension;
-        suspension.angle = 90f;
+        // The suspension angle is measured from the foot (turned about 90 degrees): give it the angle that is
+        // vertical in the world in the standing pose, so the wheel can only move up and down, never sideways.
+        suspension.angle = VerticalSuspensionAngle(footBone.eulerAngles.z);
         suspension.frequency = SuspensionFrequency;
         suspension.dampingRatio = SuspensionDamping;
         joint.suspension = suspension;
@@ -354,6 +356,14 @@ public static class PlayerWheelsPrefabBuilder {
 
         log.Append($" {wheel.name}(foot={footSkin.name}, radius={circle.radius:F2}, order={renderer.sortingOrder})");
         return joint;
+    }
+
+    /// <summary>
+    /// Suspension angle (relative to the foot body) that points straight up in the world for a foot turned by
+    /// <paramref name="footWorldAngle"/> degrees. Returned in [0, 360).
+    /// </summary>
+    public static float VerticalSuspensionAngle(float footWorldAngle) {
+        return Mathf.Repeat(90f - footWorldAngle, 360f);
     }
 
     /// <summary>

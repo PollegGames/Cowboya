@@ -61,6 +61,9 @@ public class PlayerWheelsTests {
             Collider2D foot = joint.GetComponent<Collider2D>();
             Assert.Less(circle.bounds.min.y, foot.bounds.min.y - 0.1f, "the wheel touches the ground before the foot");
             Assert.IsNotNull(wheel.GetComponentInChildren<SpriteRenderer>().sprite);
+            float worldAxis = joint.suspension.angle + joint.transform.eulerAngles.z;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(worldAxis, 90f), 1f,
+                "the suspension moves the wheel up and down only (a sideways axis lets the wheels drift apart)");
         }
     }
 
