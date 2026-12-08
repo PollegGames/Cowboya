@@ -3030,7 +3030,7 @@ MonoBehaviour:
   locomotion: {fileID: 8170547941378817707}
   maxWheelSpeed: 3600
   acceleration: 9000
-  deceleration: 1800
+  deceleration: 18000
   maxMotorTorque: 40
   brakeWhenIdle: 1
   releaseDelay: 0.15

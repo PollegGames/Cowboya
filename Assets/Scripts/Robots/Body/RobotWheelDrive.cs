@@ -25,7 +25,7 @@ public class RobotWheelDrive : MonoBehaviour {
     [SerializeField, Min(0f), Tooltip("How fast the wheels speed up (degrees per second, per second).")]
     private float acceleration = 9000f;
     [SerializeField, Min(0f), Tooltip("How fast the wheels slow down when the input is released or reversed.")]
-    private float deceleration = 1800f;
+    private float deceleration = 18000f;
     [SerializeField, Min(0f), Tooltip("Strength of the wheel motors. Also the braking strength when stopped.")]
     private float maxMotorTorque = 40f;
     [SerializeField, Tooltip("When stopped, the motors hold the wheels still (no rolling down slopes).")]
