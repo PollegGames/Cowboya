@@ -21396,6 +21396,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 542146199199913260, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1567966947}
+    - targetCorrespondingSourceObject: {fileID: 542146199199913260, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1567966950}
   m_SourcePrefab: {fileID: 100100000, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
 --- !u!114 &1567966947
 MonoBehaviour:
@@ -21430,6 +21433,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::StaticRoomLiftConfig
   liftUp: 0
   liftDown: 1
+--- !u!114 &1567966950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1567966948}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba6457eb5f9143c5b5c7f5a961ac04e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::LaboratoryPassageGate
+  gateLeftDoor: 1
+  leftRoom: 0
+  gateRightDoor: 1
+  rightRoom: 2
 --- !u!43 &1603267543
 Mesh:
   m_ObjectHideFlags: 0
@@ -22820,6 +22839,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 542146199199913260, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1659839537}
+    - targetCorrespondingSourceObject: {fileID: 542146199199913260, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1659839540}
   m_SourcePrefab: {fileID: 100100000, guid: b41aa8358f1ef2049a4889c6c43f3aee, type: 3}
 --- !u!114 &1659839537
 MonoBehaviour:
@@ -22854,6 +22876,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game::StaticRoomLiftConfig
   liftUp: 1
   liftDown: 0
+--- !u!114 &1659839540
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1659839538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba6457eb5f9143c5b5c7f5a961ac04e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game::LaboratoryPassageGate
+  gateLeftDoor: 1
+  leftRoom: 1
+  gateRightDoor: 1
+  rightRoom: 3
 --- !u!43 &1684546377
 Mesh:
   m_ObjectHideFlags: 0
