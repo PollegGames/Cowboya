@@ -20,10 +20,10 @@ public class RobotWheelDrive : MonoBehaviour {
     [SerializeField] private RobotLocomotionController locomotion;
 
     [Header("Rolling")]
-    [SerializeField, Min(0f), Tooltip("Wheel speed at full input (degrees per second). 360 = one turn per second.")]
-    private float maxWheelSpeed = 360f;
+    [SerializeField, Min(0f), Tooltip("Wheel speed at full input (degrees per second). 360 = one turn per second, 3600 = the player's speed.")]
+    private float maxWheelSpeed = 3600f;
     [SerializeField, Min(0f), Tooltip("How fast the wheels speed up (degrees per second, per second).")]
-    private float acceleration = 900f;
+    private float acceleration = 9000f;
     [SerializeField, Min(0f), Tooltip("How fast the wheels slow down when the input is released or reversed.")]
     private float deceleration = 1800f;
     [SerializeField, Min(0f), Tooltip("Strength of the wheel motors. Also the braking strength when stopped.")]
@@ -56,6 +56,9 @@ public class RobotWheelDrive : MonoBehaviour {
 
     /// <summary>Current signed wheel speed in degrees per second (positive = rolling right).</summary>
     public float WheelSpeed => wheelSpeed;
+
+    /// <summary>Wheel speed at full input, in degrees per second.</summary>
+    public float MaxWheelSpeed => maxWheelSpeed;
 
     /// <summary>True while the wheels are mounted: the robot rolls instead of walking.</summary>
     public bool WheelsOn => wheelsOn;

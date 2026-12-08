@@ -149,6 +149,7 @@ public static class PlayerWheelsPrefabBuilder {
             driveSo.ApplyModifiedPropertiesWithoutUndo();
 
             SetLocomotionWheelDrive(root, drive);
+            AddKneeBend(root, drive, log);
             PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath, out bool saved);
             log.Append(" wheels=").Append(joints.Count).Append(saved ? " saved" : " NOT SAVED");
             Debug.Log(log.ToString());
@@ -162,6 +163,8 @@ public static class PlayerWheelsPrefabBuilder {
     /// Used before adding the kit again, and by robots copied from the player that must walk (Evil Boss).
     /// </summary>
     public static void RemoveWheelKit(GameObject root) {
+        foreach (WheelKneeBend knees in root.GetComponentsInChildren<WheelKneeBend>(true))
+            Object.DestroyImmediate(knees);
         foreach (RobotWheelDrive drive in root.GetComponentsInChildren<RobotWheelDrive>(true))
             Object.DestroyImmediate(drive);
         foreach (WheelJoint2D joint in root.GetComponentsInChildren<WheelJoint2D>(true)) {
@@ -178,6 +181,33 @@ public static class PlayerWheelsPrefabBuilder {
         }
 
         SetLocomotionWheelDrive(root, null);
+    }
+
+    /// <summary>Adds the knee bend on the master legs (thigh and shin of each side).</summary>
+    private static void AddKneeBend(GameObject root, RobotWheelDrive drive, StringBuilder log) {
+        Transform masterHips = root.GetComponentsInChildren<Transform>(true)
+            .FirstOrDefault(t => t.name == "Hips_Bone" && t.parent != null && t.parent.name == "Cowboy_Master");
+        if (masterHips == null) {
+            Debug.LogError("[PlayerWheels] Cowboy_Master/Hips_Bone not found: no knee bend.");
+            return;
+        }
+
+        var knees = root.AddComponent<WheelKneeBend>();
+        var so = new SerializedObject(knees);
+        so.FindProperty("wheelDrive").objectReferenceValue = drive;
+        so.FindProperty("robotState").objectReferenceValue = root.GetComponent<RobotStateController>();
+        SerializedProperty legs = so.FindProperty("legs");
+        string[] sides = { "R", "L" };
+        legs.arraySize = sides.Length;
+        for (int i = 0; i < sides.Length; i++) {
+            Transform thigh = masterHips.Find(sides[i] + "UpLeg_Bone");
+            SerializedProperty leg = legs.GetArrayElementAtIndex(i);
+            leg.FindPropertyRelative("Thigh").objectReferenceValue = thigh;
+            leg.FindPropertyRelative("Shin").objectReferenceValue = thigh != null ? thigh.Find(sides[i] + "Foot_Bone") : null;
+        }
+
+        so.ApplyModifiedPropertiesWithoutUndo();
+        log.Append(" knee bend added");
     }
 
     private static void SetLocomotionWheelDrive(GameObject root, RobotWheelDrive drive) {

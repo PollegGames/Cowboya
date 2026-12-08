@@ -30,6 +30,15 @@ public class PlayerWheelsTests {
     }
 
     [Test]
+    public void TargetBend_GrowsWithSpeedAndFollowsTheDirection() {
+        Assert.AreEqual(0f, WheelKneeBend.TargetBend(0f, 3600f, 25f, 0.5f), 0.001f);
+        Assert.AreEqual(12.5f, WheelKneeBend.TargetBend(900f, 3600f, 25f, 0.5f), 0.001f);
+        Assert.AreEqual(25f, WheelKneeBend.TargetBend(3600f, 3600f, 25f, 0.5f), 0.001f);
+        Assert.AreEqual(-25f, WheelKneeBend.TargetBend(-2000f, 3600f, 25f, 0.5f), 0.001f);
+        Assert.AreEqual(0f, WheelKneeBend.TargetBend(500f, 0f, 25f, 0.5f), 0.001f);
+    }
+
+    [Test]
     public void Player_HasTwoMotorisedWheelsUnderTheFeet_Mounted() {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath);
         Assert.IsNotNull(prefab, "Cowboy_Player not found");
@@ -86,26 +95,38 @@ public class PlayerWheelsTests {
 
             Invoke(drive, "Awake");
             Invoke(player.GetComponentInChildren<IgnoreCollision>(), "Start");
+            WheelKneeBend knees = player.GetComponent<WheelKneeBend>();
+            Assert.IsNotNull(knees);
+            var kneesSo = new SerializedObject(knees);
+            kneesSo.FindProperty("bendTime").floatValue = 0f; // Time.deltaTime does not follow the hand-made steps.
+            kneesSo.ApplyModifiedPropertiesWithoutUndo();
+            Invoke(knees, "Awake");
             Rigidbody2D body = new SerializedObject(player.GetComponent<PlayerMovementController>())
                 .FindProperty("bodyReference").objectReferenceValue as Rigidbody2D;
             Transform head = body.transform.Find("Head_Bone");
+            Transform hips = player.transform.Find("Cowboy_Puppet/Hips_Bone");
+            Transform knee = hips.Find("RUpLeg_Bone/RFoot_Bone");
             float startHeadY = head.position.y;
 
             Run(scene, player, drive, 0f, 1f);
             float restX = body.position.x;
+            float restKnee = knee.position.x - hips.position.x;
             Assert.AreEqual(startHeadY, head.position.y, 0.3f, "stands on its wheels");
             Assert.IsTrue(drive.IsGrounded());
 
             Run(scene, player, drive, 1f, 2f);
             Assert.Greater(body.position.x, restX + 2f, "rolls right");
             Assert.AreEqual(startHeadY, head.position.y, 0.3f, "stays upright while rolling");
+            Assert.Greater(knee.position.x - hips.position.x, restKnee + 0.2f, "knees bend toward the right");
 
-            Run(scene, player, drive, 0f, 1f);
+            Run(scene, player, drive, 0f, 3f);
             Assert.AreEqual(0f, body.linearVelocity.x, 0.5f, "brakes when released");
+            Assert.AreEqual(restKnee, knee.position.x - hips.position.x, 0.1f, "legs straighten when stopped");
             float stopX = body.position.x;
 
             Run(scene, player, drive, -1f, 2f);
             Assert.Less(body.position.x, stopX - 2f, "rolls left");
+            Assert.Less(knee.position.x - hips.position.x, restKnee - 0.2f, "knees bend toward the left");
         } finally {
             EditorSceneManager.ClosePreviewScene(scene);
         }
@@ -147,11 +168,14 @@ public class PlayerWheelsTests {
     private static void Run(Scene scene, GameObject player, RobotWheelDrive drive, float input, float seconds) {
         Animator animator = player.GetComponentInChildren<Animator>();
         SimplePuppetBinder binder = player.GetComponent<SimplePuppetBinder>();
+        WheelKneeBend knees = player.GetComponent<WheelKneeBend>();
         PhysicsScene2D physics = scene.GetPhysicsScene2D();
         float dt = Time.fixedDeltaTime;
         int steps = Mathf.RoundToInt(seconds / dt);
         for (int i = 0; i < steps; i++) {
             animator.Update(dt);
+            if (knees != null)
+                Invoke(knees, "LateUpdate");
             Invoke(binder, "LateUpdate");
             Invoke(binder, "FixedUpdate");
             drive.Drive(input);
