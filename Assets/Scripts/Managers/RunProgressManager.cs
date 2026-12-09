@@ -49,6 +49,7 @@ public class RunProgressManager : MonoBehaviour
     private int currentLevelIndex = 1;
     private int currentRunStepIndex = -1;
     private bool hasActiveRun;
+    private bool isSandboxLaboratory;
     private int deathCount;
 
     /// <summary>Deaths since the run was started from level 1 (Continue keeps the count).</summary>
@@ -76,6 +77,12 @@ public class RunProgressManager : MonoBehaviour
     /// never touch the normal run itinerary: finishing or restarting stays in the sandbox.
     /// </summary>
     public bool IsSandboxRun => currentLevelIndex == 0 && currentRunStepIndex < 0;
+
+    /// <summary>
+    /// True while playing the laboratory launched from the sandbox menu, in test mode (every room unlocked,
+    /// the three cartridges). It starts from a fresh laboratory state each time it is launched.
+    /// </summary>
+    public bool IsSandboxLaboratory => isSandboxLaboratory && IsSandboxRun;
     public RunStepKind CurrentStepKind => GetCurrentStepKind();
 
     public RunMapConfigSO CurrentConfig
@@ -142,6 +149,7 @@ public class RunProgressManager : MonoBehaviour
     public void LoadSandBox()
     {
         // Index 0 is reserved for the sandbox configuration
+        isSandboxLaboratory = false;
         currentLevelIndex = 0;
         currentRunStepIndex = -1;
         hasActiveRun = false;
@@ -155,6 +163,7 @@ public class RunProgressManager : MonoBehaviour
     /// </summary>
     public void ReturnToSandboxMenu()
     {
+        isSandboxLaboratory = false;
         currentLevelIndex = 0;
         currentRunStepIndex = -1;
         hasActiveRun = false;
@@ -163,6 +172,7 @@ public class RunProgressManager : MonoBehaviour
 
     public void LoadStressTestLevel()
     {
+        isSandboxLaboratory = false;
         currentLevelIndex = 0;
         currentRunStepIndex = -1;
         hasActiveRun = true;
@@ -171,6 +181,34 @@ public class RunProgressManager : MonoBehaviour
         LaboratoryProgress.Reset();
         SceneController.instance.LoadScene(runNormalSceneName);
     }
+
+    /// <summary>
+    /// Launches the laboratory from the sandbox menu in test mode: the run and the laboratory are reset, then
+    /// every room is unlocked, the laboratory counts as visited and test cubes wait in the chutes. The scene
+    /// adds the Wheels and Boxing cartridges next to the Sample one. Leaving it goes back to the sandbox menu.
+    /// </summary>
+    public void LoadSandboxLaboratory()
+    {
+        PrepareSandboxLaboratory();
+        SceneController.instance.LoadScene(laboratorySceneName);
+    }
+
+    /// <summary>Resets the run and applies the laboratory test mode, without loading the scene. For tests.</summary>
+    public void PrepareSandboxLaboratory()
+    {
+        currentLevelIndex = 0;
+        currentRunStepIndex = -1;
+        // Keeps the laboratory scene from taking the context of a step of the normal run.
+        hasActiveRun = true;
+        isSandboxLaboratory = true;
+        if (playerTemplate != null)
+            playerTemplate.ResetStats();
+        if (runStats != null)
+            runStats.Reset();
+        LaboratoryProgress.Reset();
+        LaboratoryTestCubeSeeder.SeedFullTestSetup(LaboratoryProgress);
+    }
+
     //load first level
     public void LoadFirstLevel()
     {
@@ -228,6 +266,7 @@ public class RunProgressManager : MonoBehaviour
             return;
         }
 
+        isSandboxLaboratory = false;
         currentRunStepIndex = stepIndex;
         currentLevelIndex = ResolvePlayableLevelIndex(stepIndex, step.Kind);
         hasActiveRun = true;
@@ -364,6 +403,13 @@ public class RunProgressManager : MonoBehaviour
     {
         // The level starts again with the allies it started with.
         RobotAllyRunRoster.RevertToLevelStart();
+
+        if (IsSandboxLaboratory)
+        {
+            // The test laboratory starts again from scratch.
+            LoadSandboxLaboratory();
+            return;
+        }
 
         if (IsSandboxRun)
         {
@@ -543,7 +589,7 @@ public class RunProgressManager : MonoBehaviour
     private RunStepKind GetCurrentStepKind()
     {
         if (currentRunStepIndex < 0)
-            return RunStepKind.GeneratedLevel;
+            return IsSandboxLaboratory ? RunStepKind.Laboratory : RunStepKind.GeneratedLevel;
 
         return GetStepKindAtIndex(currentRunStepIndex);
     }

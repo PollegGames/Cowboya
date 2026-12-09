@@ -48,6 +48,11 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
             return;
         }
 
+        // The sandbox laboratory applies its own full test setup (RunProgressManager.LoadSandboxLaboratory).
+        if (RunProgressManager.Instance != null && RunProgressManager.Instance.IsSandboxLaboratory) {
+            return;
+        }
+
         LaboratoryProgress progress = ResolveRunProgress();
         if (progress == null) {
             Debug.LogWarning("[LabTest] No RunProgressManager: test cubes not added.", this);
@@ -65,14 +70,22 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
     /// unless they are already there. Returns how many were added.
     /// </summary>
     public int SpawnTestCartridges() {
+        return SpawnTestCartridgesInScene();
+    }
+
+    /// <summary>
+    /// Puts the Wheels and Boxing cartridges next to the Sample (Normal) cartridge of the loaded scene, unless
+    /// they are already there. Used by the sandbox laboratory. Returns how many were added.
+    /// </summary>
+    public static int SpawnTestCartridgesInScene() {
         ModificationCartridge[] cartridges = FindObjectsByType<ModificationCartridge>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         ModificationCartridge sample = System.Array.Find(cartridges, c => c.Modification == ModificationId.Normal);
         if (sample == null) {
-            Debug.LogWarning("[LabTest] No Sample cartridge in the scene: test cartridges not added.", this);
+            Debug.LogWarning("[LabTest] No Sample cartridge in the scene: test cartridges not added.");
             return 0;
         }
 
-        return SpawnTestCartridgesNextTo(sample);
+        return AddTestCartridgesNextTo(sample);
     }
 
     /// <summary>
@@ -80,6 +93,10 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
     /// already has them. Returns how many were added.
     /// </summary>
     public int SpawnTestCartridgesNextTo(ModificationCartridge sample) {
+        return AddTestCartridgesNextTo(sample);
+    }
+
+    private static int AddTestCartridgesNextTo(ModificationCartridge sample) {
         if (sample == null) {
             return 0;
         }
@@ -92,7 +109,7 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
         foreach ((string resourcePath, float offsetX) in TestCartridges) {
             ModificationCartridge prefab = Resources.Load<ModificationCartridge>(resourcePath);
             if (prefab == null) {
-                Debug.LogWarning($"[LabTest] Cartridge prefab '{resourcePath}' not found.", this);
+                Debug.LogWarning($"[LabTest] Cartridge prefab '{resourcePath}' not found.");
                 continue;
             }
 
@@ -113,18 +130,39 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
             added++;
         }
 
-        Debug.Log($"[LabTest] {added} test cartridge(s) added next to the Sample cartridge.", this);
+        Debug.Log($"[LabTest] {added} test cartridge(s) added next to the Sample cartridge.", sample);
         return added;
     }
 
+    /// <summary>
+    /// Full test setup of the sandbox laboratory: the four rooms unlocked, the laboratory counted as visited,
+    /// <see cref="SandboxColoredCubesPerColor"/> cubes per color and <see cref="SandboxWhiteCubes"/> white cubes in the
+    /// chutes. The visit must not have started.
+    /// </summary>
+    public static bool SeedFullTestSetup(LaboratoryProgress progress) {
+        return Seed(progress, false, false, true, true, SandboxColoredCubesPerColor, SandboxWhiteCubes, null);
+    }
+
+    /// <summary>Colored cubes per color given by the sandbox laboratory.</summary>
+    public const int SandboxColoredCubesPerColor = 2;
+
+    /// <summary>White cubes given by the sandbox laboratory.</summary>
+    public const int SandboxWhiteCubes = 3;
+
     /// <summary>Applies the test setup to the given laboratory state. The visit must not have started.</summary>
     public bool Seed(LaboratoryProgress progress) {
+        return Seed(progress, unlockColorRoom, unlockStatsRoom, unlockUpgradesRoom, markLaboratoryVisited,
+            coloredCubesPerColor, whiteCubes, this);
+    }
+
+    private static bool Seed(LaboratoryProgress progress, bool unlockColorRoom, bool unlockStatsRoom,
+        bool unlockUpgradesRoom, bool markLaboratoryVisited, int coloredCubesPerColor, int whiteCubes, Object context) {
         if (progress == null) {
             return false;
         }
 
         if (progress.HasActiveVisit) {
-            Debug.LogWarning("[LabTest] The laboratory visit already started: test cubes not added.", this);
+            Debug.LogWarning("[LabTest] The laboratory visit already started: test cubes not added.", context);
             return false;
         }
 
@@ -157,7 +195,7 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
             + $"stats room {(unlockStatsRoom || unlockUpgradesRoom ? "unlocked" : "unchanged")}, "
             + $"upgrades room {(unlockUpgradesRoom ? "unlocked" : "unchanged")}, visited {markLaboratoryVisited}, "
             + $"{coloredCubesPerColor} cube(s) per color, {whiteCubes} white cube(s).",
-            this);
+            context);
         return true;
     }
 

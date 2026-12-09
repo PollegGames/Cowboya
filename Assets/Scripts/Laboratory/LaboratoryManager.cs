@@ -48,6 +48,11 @@ public sealed class LaboratoryManager : MonoBehaviour {
     }
 
     private void Start() {
+        // The sandbox laboratory (test mode) also offers the Wheels and Boxing cartridges.
+        if (RunProgressManager.Instance != null && RunProgressManager.Instance.IsSandboxLaboratory) {
+            LaboratoryTestCubeSeeder.SpawnTestCartridgesInScene();
+        }
+
         InitializeVisit();
     }
 

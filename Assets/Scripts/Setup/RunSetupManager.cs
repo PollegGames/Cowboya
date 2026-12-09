@@ -40,6 +40,11 @@ public class RunSetupManager : MonoBehaviour
     private bool isLoadingLevelConfig;
     private int selectedLevel = FirstGeneratedLevel;
     private const int FirstGeneratedLevel = 4;
+    /// <summary>Entry just before the first generated level: the laboratory in test mode.</summary>
+    private const int SandboxLaboratoryLevel = FirstGeneratedLevel - 1;
+    /// <summary>Values edited by hand: no level selected.</summary>
+    private const int CustomLevel = -1;
+    private const string SandboxLaboratoryLabel = "LABO";
     private bool hasLoadedLevelValues;
     private int loadedWidth, loadedHeight, loadedPoi, loadedWorkers, loadedEnemies;
     private string loadedSeed;
@@ -104,7 +109,12 @@ public class RunSetupManager : MonoBehaviour
         randomSeedToggle.RegisterValueChangedCallback(evt => MarkCustom());
         levelField.RegisterValueChangedCallback(evt =>
         {
-            if (int.TryParse(evt.newValue, out int levelNumber))
+            string text = evt.newValue != null ? evt.newValue.Trim() : string.Empty;
+            if (text.StartsWith("LAB", System.StringComparison.OrdinalIgnoreCase))
+            {
+                LoadSelectedLevel(SandboxLaboratoryLevel);
+            }
+            else if (int.TryParse(text, out int levelNumber))
             {
                 LoadSelectedLevel(levelNumber);
             }
@@ -125,8 +135,8 @@ public class RunSetupManager : MonoBehaviour
 
         enemyMinusButton.clicked += () => ChangeFieldValue(enemyCountField, -1, 0);
         enemyPlusButton.clicked += () => ChangeFieldValue(enemyCountField, +1);
-        levelMinusButton.clicked += () => LoadSelectedLevel(Mathf.Max(FirstGeneratedLevel, selectedLevel - 1));
-        levelPlusButton.clicked += () => LoadSelectedLevel(Mathf.Max(FirstGeneratedLevel, selectedLevel + 1));
+        levelMinusButton.clicked += () => StepSelectedLevel(-1);
+        levelPlusButton.clicked += () => StepSelectedLevel(+1);
         validateButton.clicked += Validate;
         runButton.clicked += StartRun;
         randomSeedToggle.RegisterValueChangedCallback(e => seedField.SetEnabled(!e.newValue));
@@ -151,9 +161,26 @@ public class RunSetupManager : MonoBehaviour
         LoadSelectedLevel(FirstGeneratedLevel);
     }
 
+    private void StepSelectedLevel(int delta)
+    {
+        if (selectedLevel == CustomLevel)
+        {
+            LoadSelectedLevel(FirstGeneratedLevel);
+            return;
+        }
+
+        LoadSelectedLevel(selectedLevel + delta);
+    }
+
     private void LoadSelectedLevel(int levelNumber)
     {
-        levelNumber = Mathf.Max(FirstGeneratedLevel, levelNumber);
+        levelNumber = Mathf.Max(SandboxLaboratoryLevel, levelNumber);
+        if (levelNumber == SandboxLaboratoryLevel)
+        {
+            SelectSandboxLaboratory();
+            return;
+        }
+
         selectedLevel = levelNumber;
         levelField.SetValueWithoutNotify(levelNumber.ToString());
 
@@ -191,6 +218,22 @@ public class RunSetupManager : MonoBehaviour
         statusLabel.text = $"Level {levelNumber} loaded - generate preview to validate";
     }
 
+    /// <summary>
+    /// Selects the laboratory in test mode: no grid to generate, START RUN launches it directly.
+    /// </summary>
+    private void SelectSandboxLaboratory()
+    {
+        selectedLevel = SandboxLaboratoryLevel;
+        hasLoadedLevelValues = false;
+        levelField.SetValueWithoutNotify(SandboxLaboratoryLabel);
+        DestroyOldInstances();
+        previewVE.style.backgroundImage = StyleKeyword.None;
+        statusLabel.text = "Laboratory - test mode: 4 rooms open, 3 cartridges. Reset at each launch.";
+        generationDebugLabel.text = $"Every room unlocked, {LaboratoryTestCubeSeeder.SandboxColoredCubesPerColor} cubes per color "
+            + $"and {LaboratoryTestCubeSeeder.SandboxWhiteCubes} white cubes, Sample + Wheels + Boxing cartridges.";
+        runButton.SetEnabled(true);
+    }
+
     private void MarkCustom()
     {
         if (isLoadingLevelConfig || levelField == null)
@@ -209,7 +252,7 @@ public class RunSetupManager : MonoBehaviour
         }
 
         hasLoadedLevelValues = false;
-        selectedLevel = FirstGeneratedLevel - 1;
+        selectedLevel = CustomLevel;
         levelField.SetValueWithoutNotify(string.Empty);
         runButton.SetEnabled(false);
     }
@@ -268,6 +311,13 @@ public class RunSetupManager : MonoBehaviour
     // =====================================================================
     private void Validate()
     {
+        if (selectedLevel == SandboxLaboratoryLevel)
+        {
+            statusLabel.text = "The laboratory has no grid - press START RUN";
+            runButton.SetEnabled(true);
+            return;
+        }
+
         // 1) Read values with safety checks
         int w = Mathf.Max(2, widthField.value);
         int h = Mathf.Max(2, heightField.value);
@@ -444,6 +494,13 @@ public class RunSetupManager : MonoBehaviour
         {
             Instantiate(runProgressManagerPrefab);
         }
+
+        if (selectedLevel == SandboxLaboratoryLevel)
+        {
+            RunProgressManager.Instance.LoadSandboxLaboratory();
+            return;
+        }
+
         RunProgressManager.Instance.LoadStressTestLevel();
     }
 }
