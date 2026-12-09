@@ -39,6 +39,7 @@ public class RobotBrainNew : MonoBehaviour
     private BrainOption options;
     private RobotTask lastPlannedTask;
     private bool planPublicationSuspended;
+    private RoomManager alarmRoom;
     public BrainOption CurrentOptions => options;
     public RobotHeartNew Heart => heart;
     public RobotBodyController Body => body;
@@ -78,6 +79,7 @@ public class RobotBrainNew : MonoBehaviour
     {
         if (memory != null)
             memory.OnMemoryChanged -= UpdateMemoryState;
+        WatchAlarmRoom(null);
         RobotMachineDestinationBalancer.ReleaseRobot(gameObject.GetInstanceID());
     }
 
@@ -438,7 +440,7 @@ public class RobotBrainNew : MonoBehaviour
         BrainOption o = BrainOption.None;
         if (s.IsDead) o |= BrainOption.Dead;
         if (s.WasRecentlyAttacked) o |= BrainOption.InDanger;
-        if (s.PlayerInAttackZone) o |= BrainOption.CanAttack;
+        if (s.PlayerInAttackZone && !HoldsPunches(s)) o |= BrainOption.CanAttack;
         if (s.PlayerInDetectZone) o |= BrainOption.PlayerDetected;
 
         bool isCollector = heart != null && heart.Role == RobotRole.Collector;
@@ -464,6 +466,43 @@ public class RobotBrainNew : MonoBehaviour
             if (s.Collector.FlightFault) o |= BrainOption.CollectorFlightFault;
         }
         return o;
+    }
+
+    /// <summary>
+    /// Enemies do not punch a player of good morality unless their post room is Wanted; the Boss always fights.
+    /// </summary>
+    private bool HoldsPunches(RobotMemorySnapshotNew s) {
+        if (heart == null || heart.Role == RobotRole.Boss) {
+            return false;
+        }
+
+        RoomWaypoint post = ResolveStartWaypoint();
+        RoomManager room = post != null ? post.parentRoom : null;
+        WatchAlarmRoom(room);
+        AlarmState alarm = room != null ? room.CurrentRoomAlarmState : AlarmState.Normal;
+        return RobotMoralityRules.SparesPlayer(s, alarm);
+    }
+
+    /// <summary>Replans when the post room's alarm changes, so a Wanted alarm releases the punches.</summary>
+    private void WatchAlarmRoom(RoomManager room) {
+        if (ReferenceEquals(alarmRoom, room)) {
+            return;
+        }
+
+        if (alarmRoom != null) {
+            alarmRoom.OnRoomAlarmChanged -= HandleRoomAlarmChanged;
+        }
+
+        alarmRoom = room;
+        if (alarmRoom != null) {
+            alarmRoom.OnRoomAlarmChanged += HandleRoomAlarmChanged;
+        }
+    }
+
+    private void HandleRoomAlarmChanged(AlarmState _) {
+        if (memory != null && isActiveAndEnabled && !planPublicationSuspended) {
+            PublishPlan(memory.Snapshot);
+        }
     }
 
     private static bool HasAvailableWaypoint(RobotMemorySnapshotNew s)
