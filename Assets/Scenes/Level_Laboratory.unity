@@ -3189,7 +3189,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: 79d3f008b3f2aeb4fa4d6ab8e4e507c5, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 19.8
+      value: 19.48
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: 79d3f008b3f2aeb4fa4d6ab8e4e507c5, type: 3}
       propertyPath: m_LocalPosition.z
@@ -3550,7 +3550,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: 07ac42eb5e764e84e9f2395dadad409d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6.7818527
+      value: 6.4799986
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: 07ac42eb5e764e84e9f2395dadad409d, type: 3}
       propertyPath: m_LocalPosition.z
@@ -6371,7 +6371,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: ca76d7624a02104479ae6b7eda060e4e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6.99
+      value: 6.4799986
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: ca76d7624a02104479ae6b7eda060e4e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -23732,7 +23732,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: ea22f103c57aac046beabeb5a1542536, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 20
+      value: 19.48
       objectReference: {fileID: 0}
     - target: {fileID: 7047981207480481909, guid: ea22f103c57aac046beabeb5a1542536, type: 3}
       propertyPath: m_LocalPosition.z
@@ -25301,6 +25301,7 @@ MonoBehaviour:
   markLaboratoryVisited: 1
   coloredCubesPerColor: 2
   whiteCubes: 3
+  spawnTestCartridges: 1
 --- !u!43 &1899634722
 Mesh:
   m_ObjectHideFlags: 0

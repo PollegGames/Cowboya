@@ -7,8 +7,13 @@
 - `PositionTriggerZone` ignored the room scale. `ROOM Upgrades Player` (ROOM_Laboratory_4) is stretched 1.6x
   in the scene, so its door zones were narrower than its doors. Zone size and offset now follow the scale.
 
-## Scene (not changed, to decide)
-Room heights in `Level_Laboratory.unity` differ, so the floor makes a small step at each doorway:
+## Scene (fixed 2026-12-09)
+The real floor tops did not match at the doorways (floors overlap there, so each mismatch was a step):
+lift rooms 14.49 / 1.49, Collection whites 15.01 (+0.52), Stats 14.81 (+0.32), Collection colors 2.00 (+0.51),
+Upgrades Player 1.79 (+0.30). The four lab rooms were moved down so every floor top equals the lift's
+(14.49 top row, 1.49 bottom row). Lift rooms are unchanged; the doors inside each room move with it.
+
+Root positions before the fix:
 
 | Row    | Room                         | y      |
 |--------|------------------------------|--------|
@@ -19,6 +24,4 @@ Room heights in `Level_Laboratory.unity` differ, so the floor makes a small step
 | bottom | ROOM_lift_labo (1)           | 6.67   |
 | bottom | ROOM Upgrades Player (x1.6)  | 6.78   |
 
-Steps of 0.1 to 0.33 units: the wheels (round, low) catch on them more than feet do. Aligning every room of
-a row on the same y (for example the lift's) should remove the step. Rooms also sit at different z
-(-0.76, 0, 0.51), which only changes drawing order.
+Root y differences alone (0.1 to 0.33) understated the steps, because the lift floors sit lower in their prefab.
