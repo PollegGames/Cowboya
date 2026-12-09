@@ -175,11 +175,15 @@ public class RobotPopulation {
     }
 
     private void SpawnReplacement(Entry entry, RobotDespawnReason reason) {
-        // Today's rule, kept as is: a stuck enemy (never the Boss) is replaced by a Worker at a random point.
-        if (reason != RobotDespawnReason.Stuck || entry.Side != RobotSide.Enemy || entry.Role == RobotRole.Boss)
-            return;
-
-        Spawn(RobotRole.Worker, RobotSide.Enemy, RobotSpawnPlace.Anywhere, RobotSpawnReason.Replacement);
+        switch (RobotReplacementRules.Decide(entry.Role, entry.Side, reason)) {
+            case RobotReplacement.SameRoleAtHome:
+                RobotSpawnPlace home = entry.Home != null ? RobotSpawnPlace.At(entry.Home) : RobotSpawnPlace.Anywhere;
+                Spawn(entry.Role, entry.Side, home, RobotSpawnReason.Replacement);
+                break;
+            case RobotReplacement.WorkerAnywhere:
+                Spawn(RobotRole.Worker, RobotSide.Enemy, RobotSpawnPlace.Anywhere, RobotSpawnReason.Replacement);
+                break;
+        }
     }
 
     /// <summary>

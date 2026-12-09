@@ -51,7 +51,7 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
             return;
         }
 
-        if (!ShouldRespawnWhenStuck(isBoss))
+        if (!ShouldRespawnWhenStuck(isBoss, isAlly: false))
         {
             // The Boss is unique and lives in the end room: never recreate it elsewhere
             // (the respawn used to drop a new Boss on a random Work point, i.e. in the Worker room).
@@ -66,7 +66,8 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
             return;
         }
 
-        // The level's population takes the robot out, spawns its replacement and sends the body back to the pool.
+        // The level's population takes the robot out, spawns its replacement (RobotReplacementRules: a stuck
+        // Worker comes back at its home) and sends the body back to the pool.
         RobotPopulation population = RobotPopulation.Current;
         if (population != null)
         {
@@ -104,7 +105,10 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
     /// </summary>
     public static bool ShouldRespawnWhenStuck(bool isBoss, bool isAlly)
     {
-        return !isBoss && !isAlly;
+        // Workers stand for every non-Boss enemy here: the table only singles out the Boss and the allies.
+        return RobotReplacementRules.LeavesWhenStuck(
+            isBoss ? RobotRole.Boss : RobotRole.Worker,
+            isAlly ? RobotSide.Ally : RobotSide.Enemy);
     }
 
     public void OnReleaseToPool()
