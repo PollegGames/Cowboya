@@ -279,8 +279,8 @@ public class RoomManager : MonoBehaviour
             return new Bounds(transform.position, Vector3.zero);
         }
 
-        Vector2 center = (Vector2)triggerZone.transform.position + triggerZone.offset;
-        Vector2 size = triggerZone.zoneSize;
+        Vector2 center = triggerZone.WorldCenter;
+        Vector2 size = triggerZone.WorldSize;
 
         return new Bounds(center, size);
     }

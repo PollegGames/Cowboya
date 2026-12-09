@@ -241,10 +241,15 @@ public class DoorController : MonoBehaviour
     }
 
     private Coroutine slidingCoroutine;
+    // Where the panels are heading (or rest). A request in the other direction turns them around at once:
+    // a robot arriving while the door closes no longer waits for the next safety check to get it open.
+    private bool targetOpen;
+
     private void OpenDoor()
     {
-        if (isOpen || isAnimating) return;
+        if (targetOpen && (isOpen || isAnimating)) return;
 
+        targetOpen = true;
         isOpen = true;
         if (solidCollider != null)
             solidCollider.enabled = false;
@@ -256,8 +261,10 @@ public class DoorController : MonoBehaviour
 
     private void CloseDoor(bool forceClose = false)
     {
-        if ((!isOpen && !forceClose) || isAnimating) return;
+        // Already closed or closing: only a forced close at rest runs again (it re-enables the solid collider).
+        if (!targetOpen && (!forceClose || isAnimating)) return;
 
+        targetOpen = false;
         isOpen = false;
         if (solidCollider != null)
             solidCollider.enabled = true;
