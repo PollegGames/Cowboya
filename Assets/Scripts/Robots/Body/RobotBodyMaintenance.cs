@@ -66,6 +66,15 @@ public class RobotBodyMaintenance : MonoBehaviour, IPooledObject
             return;
         }
 
+        // The level's population takes the robot out, spawns its replacement and sends the body back to the pool.
+        RobotPopulation population = RobotPopulation.Current;
+        if (population != null)
+        {
+            population.Despawn(controller.gameObject, RobotDespawnReason.Stuck);
+            return;
+        }
+
+        // No level population (a scene set up by hand, a test): the old direct path.
         var respawn = respawnService;
         if (respawn == null)
         {

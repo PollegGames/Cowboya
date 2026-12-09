@@ -704,6 +704,13 @@ public class SpawnRobotCollectorController : MonoBehaviour {
         if (target == null)
             return;
 
+        // A robot corpse leaves the level's population as collected (its body goes back to the pool).
+        RobotPopulation population = RobotPopulation.Current;
+        if (population != null && target.GetComponent<RobotStateController>() != null) {
+            population.Despawn(target, RobotDespawnReason.Collected);
+            return;
+        }
+
         ObjectPool pool = UnityEngine.Object.FindFirstObjectByType<ObjectPool>(FindObjectsInactive.Include);
         if (pool != null)
             pool.Release(target);

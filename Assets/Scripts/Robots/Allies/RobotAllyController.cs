@@ -128,6 +128,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         isDown = false;
         runRosterId = rosterId >= 0 && RobotAllyRunRoster.Contains(rosterId) ? rosterId : RobotAllyRunRoster.Add(heart.Role);
         RobotAllyRegistry.Register(this);
+        RobotPopulation.Current?.ChangeSide(gameObject, RobotSide.Ally);
         PauseEnemyBehaviour();
         LetHitboxesReachRobots();
         RefreshPlayerCollision();
@@ -157,6 +158,7 @@ public class RobotAllyController : MonoBehaviour, IPooledObject {
         isDown = false;
         currentTarget = null;
         RobotAllyRegistry.Unregister(this);
+        RobotPopulation.Current?.ChangeSide(gameObject, RobotSide.Enemy);
     }
 
     /// <summary>

@@ -167,8 +167,19 @@ public class RobotPopulation {
         RecordDespawn(reason);
         Despawned?.Invoke(robot, entry, reason);
 
+        // The replacement comes first, as before: the pool must not hand the leaving body straight back.
+        SpawnReplacement(entry, reason);
+
         if (ReleasesBody(reason))
             releaseBody(robot);
+    }
+
+    private void SpawnReplacement(Entry entry, RobotDespawnReason reason) {
+        // Today's rule, kept as is: a stuck enemy (never the Boss) is replaced by a Worker at a random point.
+        if (reason != RobotDespawnReason.Stuck || entry.Side != RobotSide.Enemy || entry.Role == RobotRole.Boss)
+            return;
+
+        Spawn(RobotRole.Worker, RobotSide.Enemy, RobotSpawnPlace.Anywhere, RobotSpawnReason.Replacement);
     }
 
     /// <summary>

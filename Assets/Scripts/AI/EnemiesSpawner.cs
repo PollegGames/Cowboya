@@ -81,7 +81,11 @@ public static class GeneratedWorkerPopulation
     }
 }
 
-public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySpawner
+/// <summary>
+/// Sets the level's robots up and builds robots for its <see cref="RobotPopulation"/>: every robot that enters the
+/// level after setup goes through <see cref="RobotPopulation.Spawn"/>, which calls back <see cref="BuildRobot"/>.
+/// </summary>
+public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySpawner, IRobotSpawnHost
 {
     [Header("Prefabs")]
     [SerializeField] private GameObject workerPrefab;
@@ -118,6 +122,10 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
     private readonly List<GameObject> spawnedFollowers = new();
     private GameObject bossInstance;
     private bool bossIsEvil;
+    private RobotPopulation population;
+
+    /// <summary>The level's robot population, created by <see cref="Initialize"/> (null before).</summary>
+    public RobotPopulation Population => population;
 
     /// <summary>True when the current boss is the Evil Boss.</summary>
     public bool BossIsEvil => bossIsEvil && bossInstance != null;
@@ -161,6 +169,12 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
         if (respawnService is RobotRespawnService service)
             service.Initialize(this);
+
+        if (population == null)
+            population = new RobotPopulation(this);
+        else
+            population.SetHost(this);
+        RobotPopulation.SetCurrent(population);
     }
 
     public void CreateWorkers(int count)
@@ -300,6 +314,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
         PositionForSpawn(bossInstance, end.WorldPos);
         InitializeRobot(bossInstance, RobotRole.Boss, end);
         Wake(bossInstance);
+        AdmitLevelRobot(bossInstance, RobotRole.Boss, end);
         Debug.Log($"[EnemiesSpawner] Spawned boss at '{end.name}' in room '{end.parentRoom.name}'.", bossInstance);
     }
 
@@ -361,6 +376,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
                 faintLock = guard.AddComponent<SecurityReceptionFaintLock>();
             faintLock.Configure();
             Wake(guard);
+            AdmitLevelRobot(guard, RobotRole.SecurityReception, post);
             spawnedSecurityReceptionGuards.Add(guard);
             receptionGuardByPost[post] = guard;
             Debug.Log(
@@ -443,25 +459,38 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
     public void CreateAndSpawnSecurityGuard(RoomWaypoint spawnPos, SecurityMachine machine)
     {
         _ = machine;
+        SpawnThroughPopulation(RobotRole.SecurityGuard, RobotSide.Enemy, RobotSpawnPlace.At(spawnPos),
+            RobotSpawnReason.SecurityMachine);
+    }
+
+    private GameObject BuildSecurityGuard(RoomWaypoint spawnPos)
+    {
         var prefab = securityGuardPrefab != null ? securityGuardPrefab : bossPrefab;
         if (prefab == null)
         {
             Debug.LogError("[EnemiesSpawner] No security guard prefab assigned.");
-            return;
+            return null;
         }
 
         var guard = PoolGet(prefab);
-        guard.transform.position = spawnPos.WorldPos;
+        guard.transform.position = spawnPos != null ? spawnPos.WorldPos : guard.transform.position;
         PrepareSkeleton(guard);
         InitializeRobot(guard, RobotRole.SecurityGuard, spawnPos);
         guard.SetActive(true);
         spawnedSecurityGuards.Add(guard);
+        return guard;
     }
 
     /// <summary>
     /// Spawns a Worker or Security Guard that comes back as an ally of the run (see <see cref="RobotAllyRunRestorer"/>).
+    /// It goes through the level's <see cref="RobotPopulation"/> as an ally.
     /// </summary>
     public GameObject SpawnAlly(RobotRole role, Vector3 position)
+    {
+        return SpawnThroughPopulation(role, RobotSide.Ally, RobotSpawnPlace.At(position), RobotSpawnReason.AllyRestored);
+    }
+
+    private GameObject BuildAlly(RobotRole role, Vector3 position)
     {
         bool isGuard = role == RobotRole.SecurityGuard;
         GameObject prefab = isGuard ? securityGuardPrefab : workerPrefab;
@@ -485,17 +514,27 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
     public void CreateAndSpawnFollowerGuard(RoomWaypoint spawnPos, FactoryAlarmStatus alarmStatus)
     {
-        var factory = new EnemyRobotFactory(1);
-
-        var go = PoolGet(followerGuardPrefab);
-        if (go == null)
-            return;
-
         if (spawnPos == null)
         {
             Debug.LogWarning("[EnemiesSpawner] Cannot spawn follower: spawn position is null.");
             return;
         }
+
+        followerAlarmStatus = alarmStatus;
+        SpawnThroughPopulation(RobotRole.Follower, RobotSide.Enemy, RobotSpawnPlace.At(spawnPos), RobotSpawnReason.Alarm);
+    }
+
+    private GameObject BuildFollower(RoomWaypoint spawnPos)
+    {
+        if (spawnPos == null)
+            return null;
+
+        var factory = new EnemyRobotFactory(1);
+        FactoryAlarmStatus alarmStatus = followerAlarmStatus;
+
+        var go = PoolGet(followerGuardPrefab);
+        if (go == null)
+            return null;
 
         var state = go.GetComponent<RobotStateController>();
         if (state != null)
@@ -511,7 +550,6 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
         var brain = go.GetComponent<RobotBrainNew>();
         if (brain != null)
         {
-            followerAlarmStatus = alarmStatus;
             Vector3 targetPosition = alarmStatus != null ? alarmStatus.LastPlayerPosition : Vector3.zero;
             if (targetPosition != Vector3.zero)
                 waypointService?.UpdateClosestWaypointToPlayer(targetPosition);
@@ -525,6 +563,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
         }
 
         spawnedFollowers.Add(go);
+        return go;
     }
 
     public void SpreadEnemies()
@@ -548,6 +587,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
             PositionForSpawn(w, GetWorkerSpawnPosition(p, spawnUseIndex));
             InitializeRobot(w, RobotRole.Worker, p);
             Wake(w);
+            AdmitLevelRobot(w, RobotRole.Worker, p);
             activeWorkerCount++;
         }
 
@@ -568,6 +608,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
             PositionForSpawn(ws, p.WorldPos);
             InitializeRobot(ws, RobotRole.WorkerSpawner, p);
             Wake(ws);
+            AdmitLevelRobot(ws, RobotRole.WorkerSpawner, p);
         }
 
         foreach (var eg in spawnedSecurityGuards)
@@ -587,6 +628,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
             PositionForSpawn(eg, p.WorldPos);
             InitializeRobot(eg, RobotRole.SecurityGuard, p);
             Wake(eg);
+            AdmitLevelRobot(eg, RobotRole.SecurityGuard, p);
         }
 
         if (bossInstance != null)
@@ -595,6 +637,51 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
             PositionForSpawn(bossInstance, (p != null) ? p.WorldPos : bossInstance.transform.position);
             InitializeRobot(bossInstance, RobotRole.Boss, p);
             Wake(bossInstance);
+            AdmitLevelRobot(bossInstance, RobotRole.Boss, p);
+        }
+    }
+
+    /// <summary>
+    /// Registers a robot built and woken by the level setup (which prepares its robots before waking them).
+    /// </summary>
+    private void AdmitLevelRobot(GameObject go, RobotRole role, RoomWaypoint home)
+    {
+        population?.Track(go, role, RobotSide.Enemy, home, RobotSpawnReason.LevelSetup);
+    }
+
+    /// <summary>
+    /// Every robot spawned after the level setup goes through the population; without one (no
+    /// <see cref="Initialize"/>, e.g. in a test) the robot is built directly.
+    /// </summary>
+    private GameObject SpawnThroughPopulation(RobotRole role, RobotSide side, RobotSpawnPlace place, RobotSpawnReason reason)
+    {
+        return population != null
+            ? population.Spawn(role, side, place, reason)
+            : BuildRobot(role, side, place, reason);
+    }
+
+    /// <inheritdoc />
+    public GameObject BuildRobot(RobotRole role, RobotSide side, RobotSpawnPlace place, RobotSpawnReason reason)
+    {
+        if (side == RobotSide.Ally)
+        {
+            Vector3 position = place.HasPosition ? place.Position : place.Waypoint != null ? place.Waypoint.WorldPos : Vector3.zero;
+            return BuildAlly(role, position);
+        }
+
+        switch (role)
+        {
+            case RobotRole.Worker:
+                return BuildWorker(place);
+            case RobotRole.SecurityGuard:
+                return BuildSecurityGuard(place.Waypoint);
+            case RobotRole.Follower:
+                return BuildFollower(place.Waypoint);
+            case RobotRole.Boss:
+                return BuildReplacementBoss();
+            default:
+                Debug.LogWarning($"[EnemiesSpawner] No builder for a {side} {role} ({reason}).", this);
+                return null;
         }
     }
 
@@ -609,18 +696,32 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
         return waypoint.WorldPos + Vector3.right * spacing * ringIndex * direction;
     }
 
+    /// <summary>Spawns a replacement Worker at a random work point, through the population.</summary>
     public void SpawnEnemyAtRandom()
+    {
+        SpawnThroughPopulation(RobotRole.Worker, RobotSide.Enemy, RobotSpawnPlace.Anywhere, RobotSpawnReason.Replacement);
+    }
+
+    /// <summary>
+    /// A Worker at <paramref name="place"/>'s waypoint (its home, where it starts working), or at a random work
+    /// point when no waypoint is given.
+    /// </summary>
+    private GameObject BuildWorker(RobotSpawnPlace place)
     {
         var go = PoolGet(workerPrefab);
         if (go == null)
-            return;
+            return null;
 
-        var pos = mapManager.GetRandomWorkPosition();
+        RoomWaypoint home = place.Waypoint;
+        Vector3 pos = home != null
+            ? home.WorldPos
+            : place.HasPosition ? place.Position : mapManager.GetRandomWorkPosition();
         PositionForSpawn(go, pos);
-        InitializeRobot(go, RobotRole.Worker);
+        InitializeRobot(go, RobotRole.Worker, home);
         Wake(go);
 
         spawnedWorkers.Add(go);
+        return go;
     }
 
     /// <summary>
@@ -629,16 +730,21 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
     /// </summary>
     public void SpawnBossAtRandom()
     {
+        SpawnThroughPopulation(RobotRole.Boss, RobotSide.Enemy, RobotSpawnPlace.Anywhere, RobotSpawnReason.Replacement);
+    }
+
+    private GameObject BuildReplacementBoss()
+    {
         RoomWaypoint end = waypointService != null ? waypointService.GetEndPoint() : null;
         if (end == null)
         {
             Debug.LogError("[EnemiesSpawner] Cannot respawn the boss: no end-room waypoint was found.", this);
-            return;
+            return null;
         }
 
         GameObject go = PoolGet(bossPrefab);
         if (go == null)
-            return;
+            return null;
 
         PositionForSpawn(go, ResolveBossSpawnPosition(end, go.transform.position));
         InitializeRobot(go, RobotRole.Boss, end);
@@ -646,6 +752,7 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
         bossInstance = go;
         bossIsEvil = false;
+        return go;
     }
 
     /// <summary>
@@ -722,6 +829,12 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
     private void OnDestroy()
     {
+        if (population != null)
+        {
+            population.Clear();
+            RobotPopulation.ClearCurrent(population);
+        }
+
         if (factoryManager != null)
             factoryManager.OnFactoryAllMachinesOff -= HandleAllMachinesOff;
         if (waypointService != null)
