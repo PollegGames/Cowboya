@@ -22,6 +22,17 @@ public static class RunSaveStorage
     }
 
     /// <summary>
+    /// Writes a full checkpoint (step plus the run's laboratory, stats and allies).
+    /// </summary>
+    public static void Save(RunSaveData data)
+    {
+        WriteToPath(SaveFilePath, data);
+    }
+
+    /// <summary>True when a valid checkpoint exists, so the menu can offer Continue.</summary>
+    public static bool HasRun => TryLoad(out _);
+
+    /// <summary>
     /// Loads the active run checkpoint when one exists and is valid.
     /// </summary>
     public static bool TryLoad(out RunSaveData data)

@@ -43,9 +43,16 @@ public class RunProgressManager : MonoBehaviour
     private const int MaxEnemiesCount = 20;  // Maximum number of enemies
     private const int MaxWorkersCount = 40;  // Maximum number of workers
 
+    /// <summary>Highest level Continue sends the player to: the first level of the real game.</summary>
+    public const int MaxContinueLevel = 6;
+
     private int currentLevelIndex = 1;
     private int currentRunStepIndex = -1;
     private bool hasActiveRun;
+    private int deathCount;
+
+    /// <summary>Deaths since the run was started from level 1 (Continue keeps the count).</summary>
+    public int DeathCount => deathCount;
 
     public int CurrentLevelIndex => currentLevelIndex;
     public int CurrentRunStepIndex => currentRunStepIndex;
@@ -169,6 +176,7 @@ public class RunProgressManager : MonoBehaviour
     {
         DeleteRunAndResetTransientStats();
         ResetMapConfigs();
+        deathCount = 0;
         currentRunStepIndex = -1;
         currentLevelIndex = 1;
         hasActiveRun = true;
@@ -225,9 +233,128 @@ public class RunProgressManager : MonoBehaviour
         hasActiveRun = true;
         if (saveCheckpoint)
         {
-            RunSaveStorage.SaveReachedStep(currentRunStepIndex, currentLevelIndex);
+            SaveCheckpoint(currentRunStepIndex, currentLevelIndex, false);
         }
         SceneController.instance.LoadScene(step.SceneName);
+    }
+
+    /// <summary>
+    /// Level reached by Continue after a death at <paramref name="diedAtLevel"/>: one more, at most
+    /// <see cref="MaxContinueLevel"/> (levels 1 to 5 are the introduction, the real game is level 6).
+    /// </summary>
+    public static int ResolveContinueLevel(int diedAtLevel)
+    {
+        return Mathf.Clamp(diedAtLevel + 1, 2, MaxContinueLevel);
+    }
+
+    /// <summary>
+    /// Step Continue loads to play <paramref name="targetLevel"/>: the laboratory just before it when there is one.
+    /// </summary>
+    public int FindContinueStepForLevel(int targetLevel)
+    {
+        int levelStep = FindStepForPlayableLevel(targetLevel);
+        if (levelStep < 0)
+            return -1;
+
+        if (levelStep > 0 && GetStepKindAtIndex(levelStep - 1) == RunStepKind.Laboratory)
+            return levelStep - 1;
+
+        return levelStep;
+    }
+
+    /// <summary>
+    /// Resumes the saved run: after a death, from the laboratory before the next level; otherwise from the
+    /// last step reached. Starts a new run when nothing is saved.
+    /// </summary>
+    public void ContinueRun()
+    {
+        if (!RunSaveStorage.TryLoad(out RunSaveData data))
+        {
+            LoadFirstLevel();
+            return;
+        }
+
+        if (data.HasRunSnapshot)
+        {
+            RestoreRunSnapshot(data);
+        }
+
+        deathCount = data.DeathCount;
+        playerTemplate.ResetStats();
+        // A laboratory keeps the level number reached before it.
+        currentLevelIndex = data.ReachedLevelIndex;
+        hasActiveRun = true;
+        LoadStep(data.ReachedStepIndex, false);
+    }
+
+    private void SaveCheckpoint(int stepIndex, int levelIndex, bool afterDeath)
+    {
+        var data = new RunSaveData
+        {
+            ReachedStepIndex = stepIndex,
+            ReachedLevelIndex = Mathf.Max(1, levelIndex),
+            WrittenAfterDeath = afterDeath,
+            DeathCount = deathCount,
+            HasRunSnapshot = true,
+            LaboratoryJson = JsonUtility.ToJson(LaboratoryProgress),
+            RunStats = runStats != null ? runStats.CreateSnapshot() : new PlayerRunStatsSnapshot()
+        };
+        foreach (RobotRole role in RobotAllyRunRoster.GetRoles())
+            data.AllyRoles.Add((int)role);
+
+        try
+        {
+            RunSaveStorage.Save(data);
+        }
+        catch (System.Exception exception) when (exception is System.IO.IOException
+            || exception is System.UnauthorizedAccessException
+            || exception is System.ArgumentException)
+        {
+            Debug.LogError($"RunProgressManager: run checkpoint not written: {exception.Message}");
+        }
+    }
+
+    private void RestoreRunSnapshot(RunSaveData data)
+    {
+        LaboratoryProgress.Reset();
+        if (!string.IsNullOrEmpty(data.LaboratoryJson))
+        {
+            JsonUtility.FromJsonOverwrite(data.LaboratoryJson, LaboratoryProgress);
+        }
+
+        if (runStats != null)
+        {
+            runStats.Reset();
+            runStats.RestoreSnapshot(data.RunStats);
+        }
+
+        var roles = new List<RobotRole>();
+        if (data.AllyRoles != null)
+        {
+            foreach (int role in data.AllyRoles)
+                roles.Add((RobotRole)role);
+        }
+        RobotAllyRunRoster.RestoreRoles(roles);
+    }
+
+    private int FindStepForPlayableLevel(int playableLevelIndex)
+    {
+        if (playableLevelIndex < 1)
+            return -1;
+
+        EnsureDefaultRunSteps();
+        int maximumStepCount = runSteps.Count + playableLevelIndex * 2;
+        for (int stepIndex = 0; stepIndex < maximumStepCount; stepIndex++)
+        {
+            RunStepKind kind = GetStepKindAtIndex(stepIndex);
+            if ((kind == RunStepKind.StaticLevel || kind == RunStepKind.GeneratedLevel)
+                && CountPlayableLevelsThroughStep(stepIndex) == playableLevelIndex)
+            {
+                return stepIndex;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -262,7 +389,9 @@ public class RunProgressManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Ends the current run after player death and clears its checkpoint.
+    /// Ends the current life after the player's death. The run is kept (laboratory, cartridges, allies, stats)
+    /// and a checkpoint is written so Continue starts in the laboratory before the next level, at most
+    /// <see cref="MaxContinueLevel"/>. Only the Play button (new run) erases everything.
     /// </summary>
     public void EndRunAfterDeath()
     {
@@ -273,7 +402,32 @@ public class RunProgressManager : MonoBehaviour
             return;
         }
 
+        if (hasActiveRun && currentRunStepIndex >= 0)
+        {
+            int targetLevel = ResolveContinueLevel(currentLevelIndex);
+            int continueStep = FindContinueStepForLevel(targetLevel);
+            if (continueStep >= 0)
+            {
+                deathCount++;
+                LaboratoryProgress.CloseVisitAfterPlayerDeath();
+                if (runStats != null)
+                    runStats.RefillForNewLife();
+                playerTemplate.ResetStats();
+                // The laboratory before level N keeps level N - 1 as its level number.
+                int levelBeforeTarget = GetStepKindAtIndex(continueStep) == RunStepKind.Laboratory
+                    ? targetLevel - 1
+                    : targetLevel;
+                SaveCheckpoint(continueStep, levelBeforeTarget, true);
+                currentRunStepIndex = continueStep;
+                currentLevelIndex = levelBeforeTarget;
+                hasActiveRun = false;
+                Debug.Log($"RunProgressManager: death {deathCount}, Continue resumes at step {continueStep} before level {targetLevel}.");
+                return;
+            }
+        }
+
         DeleteRunAndResetTransientStats();
+        deathCount = 0;
         currentRunStepIndex = -1;
         currentLevelIndex = 1;
         hasActiveRun = false;

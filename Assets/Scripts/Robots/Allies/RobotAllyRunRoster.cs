@@ -87,6 +87,20 @@ public static class RobotAllyRunRoster {
         entries.AddRange(levelStartEntries);
     }
 
+    /// <summary>
+    /// Replaces the roster with <paramref name="roles"/> (a run checkpoint restored by Continue). Ids are new.
+    /// </summary>
+    public static void RestoreRoles(IEnumerable<RobotRole> roles) {
+        Clear();
+        if (roles != null) {
+            foreach (RobotRole role in roles) {
+                Add(role);
+            }
+        }
+
+        BeginLevel();
+    }
+
     /// <summary>Forgets every ally. Called when a run starts or ends, when the game starts, and by tests.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Clear() {

@@ -234,6 +234,14 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     }
 
     /// <summary>
+    /// The player died: a visit still open (death inside the laboratory) is closed as if the player had
+    /// left, so the next laboratory visit can begin. Does nothing without an open visit.
+    /// </summary>
+    public bool CloseVisitAfterPlayerDeath() {
+        return hasActiveVisit && TryFinalizeVisit();
+    }
+
+    /// <summary>
     /// Returns whether a room is visible and reachable in the laboratory.
     /// </summary>
     public bool IsRoomUnlocked(LaboratoryRoomId room) {

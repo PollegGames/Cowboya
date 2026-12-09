@@ -214,6 +214,88 @@ public class PlayerRunStats : ScriptableObject
         Debug.Log("[PlayerRunStats] Run stats reset.");
     }
 
+    /// <summary>Copies the run values that survive a death and a game restart.</summary>
+    public PlayerRunStatsSnapshot CreateSnapshot()
+    {
+        var snapshot = new PlayerRunStatsSnapshot
+        {
+            HasValues = hasValues,
+            CurrentHealth = CurrentHealth,
+            CurrentEnergy = CurrentEnergy,
+            MaxHealth = MaxHealth,
+            MaxEnergy = MaxEnergy,
+            EnergyRechargeRate = EnergyRechargeRate,
+            AttackDamage = AttackDamage,
+            Morality = Morality,
+            MaxHealthBonus = MaxHealthBonus,
+            MaxEnergyBonus = MaxEnergyBonus,
+            EnergyRechargeBonus = EnergyRechargeBonus,
+            AttackDamageBonus = AttackDamageBonus,
+            RobotsSaved = RobotsSaved,
+            RobotsKilled = RobotsKilled,
+            BossesKilled = BossesKilled,
+            Gears = Gears
+        };
+        foreach (ModificationId modification in BodyModifications)
+            snapshot.BodyModifications.Add((int)modification);
+        return snapshot;
+    }
+
+    /// <summary>
+    /// Restores values written by <see cref="CreateSnapshot"/>. The next player spawn applies them to a fresh
+    /// body, so every bonus counts as already applied and none is pending.
+    /// </summary>
+    public void RestoreSnapshot(PlayerRunStatsSnapshot snapshot)
+    {
+        if (snapshot == null)
+            return;
+
+        CurrentHealth = snapshot.CurrentHealth;
+        CurrentEnergy = snapshot.CurrentEnergy;
+        MaxHealth = snapshot.MaxHealth;
+        MaxEnergy = snapshot.MaxEnergy;
+        EnergyRechargeRate = snapshot.EnergyRechargeRate;
+        AttackDamage = snapshot.AttackDamage;
+        Morality = snapshot.Morality;
+        MaxHealthBonus = snapshot.MaxHealthBonus;
+        MaxEnergyBonus = snapshot.MaxEnergyBonus;
+        EnergyRechargeBonus = snapshot.EnergyRechargeBonus;
+        AttackDamageBonus = snapshot.AttackDamageBonus;
+        RobotsSaved = snapshot.RobotsSaved;
+        RobotsKilled = snapshot.RobotsKilled;
+        BossesKilled = snapshot.BossesKilled;
+        Gears = snapshot.Gears;
+        LevelMaxEnergyBonus = 0f;
+        BodyModifications.Clear();
+        if (snapshot.BodyModifications != null)
+        {
+            foreach (int modification in snapshot.BodyModifications)
+                BodyModifications.Add((ModificationId)modification);
+        }
+
+        appliedMaxHealthBonus = MaxHealthBonus;
+        appliedMaxEnergyBonus = MaxEnergyBonus;
+        appliedEnergyRechargeBonus = EnergyRechargeBonus;
+        appliedAttackDamageBonus = AttackDamageBonus;
+        pendingMaxHealthBonusForNextApply = 0f;
+        pendingMaxEnergyBonusForNextApply = 0f;
+        hasValues = snapshot.HasValues;
+        GearsChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// A new life after a death: full health and energy, everything else of the run kept.
+    /// Only meaningful once values were captured; before that the player starts from the save defaults.
+    /// </summary>
+    public void RefillForNewLife()
+    {
+        CurrentHealth = MaxHealth + MaxHealthBonus;
+        CurrentEnergy = MaxEnergy + MaxEnergyBonus;
+        LevelMaxEnergyBonus = 0f;
+        pendingMaxHealthBonusForNextApply = 0f;
+        pendingMaxEnergyBonusForNextApply = 0f;
+    }
+
     /// <summary>Adds collected gears to the run counter. Ignores non-positive amounts.</summary>
     /// <param name="amount">Number of gears collected.</param>
     public void AddGears(int amount)
