@@ -128,6 +128,9 @@ public class RobotMemoryNew : MonoBehaviour, IRobotMemoryNew
     /// <param name="inZone">True if the player is in range.</param>
     public void SetPlayerInDetectZone(bool inZone) => memoryState.SetPlayerInDetectZone(inZone);
 
+    /// <summary>Remembers the player's morality as this robot saw it (each robot keeps its own).</summary>
+    public void RememberPlayerMorality(float morality) => memoryState.RememberPlayerMorality(morality);
+
     /// <summary>
     /// Backward-compatible alias for older code paths.
     /// </summary>

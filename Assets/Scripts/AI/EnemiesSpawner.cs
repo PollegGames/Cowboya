@@ -354,13 +354,12 @@ public class EnemiesSpawner : MonoBehaviour, IEnemiesSpawner, IDropHost, IAllySp
 
             PositionForSpawn(guard, post.WorldPos);
             InitializeRobot(guard, RobotRole.SecurityReception, post);
-            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Level_3")
-            {
-                SecurityReceptionFaintLock faintLock = guard.GetComponent<SecurityReceptionFaintLock>();
-                if (faintLock == null)
-                    faintLock = guard.AddComponent<SecurityReceptionFaintLock>();
-                faintLock.Configure();
-            }
+            // The reception guard sleeps at the entrance (falls asleep when the player comes), unless the
+            // player's morality is low enough to keep him on guard (RobotMoralityRules).
+            SecurityReceptionFaintLock faintLock = guard.GetComponent<SecurityReceptionFaintLock>();
+            if (faintLock == null)
+                faintLock = guard.AddComponent<SecurityReceptionFaintLock>();
+            faintLock.Configure();
             Wake(guard);
             spawnedSecurityReceptionGuards.Add(guard);
             receptionGuardByPost[post] = guard;

@@ -295,6 +295,15 @@ public class RobotMemoryStateNew
         Raise(MemoryChangeType.ReactivationCompleted);
     }
 
+    /// <summary>Remembers the player's morality as this robot saw it.</summary>
+    public void RememberPlayerMorality(float morality)
+    {
+        if (snapshot.HasPlayerMorality && Mathf.Approximately(snapshot.PlayerMorality, morality)) return;
+        snapshot.PlayerMorality = morality;
+        snapshot.HasPlayerMorality = true;
+        Raise(MemoryChangeType.Normal);
+    }
+
     public void SetPlayerInDetectZone(bool inZone)
     {
         if (snapshot.PlayerInDetectZone == inZone) return;

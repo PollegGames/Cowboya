@@ -12,6 +12,9 @@ public struct RobotMemorySnapshotNew
     public bool HasLastKnownPlayerPosition;
     public bool PlayerInAttackZone;
     public bool PlayerInDetectZone;
+    /// <summary>The player's morality the last time this robot saw the player.</summary>
+    public float PlayerMorality;
+    public bool HasPlayerMorality;
     public bool WasRecentlyAttacked;
     public Vector3 LastAttackPosition;
     public bool HasLastAttackPosition;

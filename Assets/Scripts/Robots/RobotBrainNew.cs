@@ -48,6 +48,9 @@ public class RobotBrainNew : MonoBehaviour
     private void Awake()
     {
         ResolveReferences();
+        // Workers see the player through this sensor (they have no perception zone); it idles for other roles.
+        if (GetComponent<PlayerBrain>() == null && GetComponent<RobotMoralitySensor>() == null)
+            gameObject.AddComponent<RobotMoralitySensor>();
     }
 
     private void ResolveReferences()
@@ -94,13 +97,27 @@ public class RobotBrainNew : MonoBehaviour
         if (memory == null)
             return;
 
-        if ((playerInDetectZone || playerInAttackZone)
-            && heart != null
-            && heart.Role == RobotRole.SecurityReception
-            && TryGetComponent(out SecurityReceptionFaintLock faintLock))
+        bool seesPlayer = playerInDetectZone || playerInAttackZone;
+        float playerMorality = 0f;
+        if (seesPlayer)
         {
-            faintLock.TriggerFaint();
-            return;
+            // Each robot keeps the morality it saw; the brain plans with it.
+            playerMorality = RobotMoralityRules.ReadPlayerMorality(playerTransform);
+            memory.RememberPlayerMorality(playerMorality);
+        }
+
+        if (seesPlayer && heart != null && heart.Role == RobotRole.SecurityReception)
+        {
+            if (!RobotMoralityRules.ReceptionStaysAwake(playerMorality)
+                && TryGetComponent(out SecurityReceptionFaintLock faintLock))
+            {
+                // A sleeping guard: a decent player walks past him.
+                faintLock.TriggerFaint();
+                return;
+            }
+
+            if (RobotMoralityRules.ReceptionRaisesAlarm(playerMorality))
+                RaiseReceptionAlarm(playerTransform != null ? playerTransform.position : playerPosition);
         }
 
         RobotEcosystemProbe.RecordBrainCall(
@@ -124,6 +141,36 @@ public class RobotBrainNew : MonoBehaviour
 
         if (!hasKnownPosition && playerTransform == null && !playerInDetectZone && !playerInAttackZone)
             memory.ClearPlayerPosition();
+    }
+
+    /// <summary>
+    /// A robot without a perception zone (Worker) noticed the player nearby, or lost them: remembers the
+    /// player and their morality, so a Worker can flee a player of very low morality.
+    /// </summary>
+    public void OnPlayerNearbyObserved(Transform player, bool nearby, float morality)
+    {
+        if (memory == null)
+            return;
+
+        if (nearby && player != null)
+        {
+            memory.RememberPlayerMorality(morality);
+            memory.RememberPlayerTransform(player);
+        }
+
+        memory.SetPlayerInDetectZone(nearby);
+    }
+
+    private void RaiseReceptionAlarm(Vector3 playerPosition)
+    {
+        RoomWaypoint post = ResolveStartWaypoint();
+        RoomManager room = post != null ? post.parentRoom : null;
+        if (room == null)
+            return;
+
+        if (room.CurrentRoomAlarmState == AlarmState.Normal)
+            Debug.Log("[Reception] Very low morality player seen at the entrance: alarm raised.", this);
+        room.RaiseRoomThreat(AlarmState.Wanted, RoomThreatSource.ReceptionGuard, playerPosition);
     }
 
     public void OnDamageTaken(int damage)
@@ -495,7 +542,7 @@ public class RobotBrainNew : MonoBehaviour
         switch (heart.Role)
         {
             case RobotRole.Worker:
-                if (o.HasFlag(BrainOption.InDanger))
+                if (o.HasFlag(BrainOption.InDanger) || RobotMoralityRules.WorkerFearsPlayer(snapshot))
                     return new RobotTask(RobotTaskType.Flee);
 
                 if (o.HasFlag(BrainOption.NeedMachine))

@@ -12,7 +12,8 @@ public enum RoomThreatSource
 {
     Unknown,
     SecurityCamera,
-    MachineSystem
+    MachineSystem,
+    ReceptionGuard
 }
 
 public readonly struct RoomMachineChangedEvent
