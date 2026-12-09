@@ -103,7 +103,12 @@ public sealed class LaboratoryManager : MonoBehaviour {
             PresentOneWhiteCube();
         }
 
+        if (progress.AvailableBonusRewardKind != ScientistRewardKind.None) {
+            PresentBonusReward();
+        }
+
         PresentCollectedCubes();
+        StartCoroutine(DropCollectedItems());
 
         visitInitialized = true;
         LogVisitStatus();
@@ -194,6 +199,88 @@ public sealed class LaboratoryManager : MonoBehaviour {
             reward = cube.gameObject.AddComponent<LaboratoryWhiteCubeReward>();
         }
         reward.Configure(progress);
+    }
+
+    /// <summary>DocBot holds out the colored cube or cartridge earned with the Junk of the previous visit.</summary>
+    private void PresentBonusReward() {
+        if (docBotInstance == null || docBotInstance.ItemHolder == null) {
+            return;
+        }
+
+        GameObject prefab = progress.AvailableBonusRewardKind == ScientistRewardKind.Cartridge
+            ? LaboratoryItemPrefabs.LoadCartridge((ModificationId)progress.AvailableBonusRewardValue)
+            : LaboratoryItemPrefabs.LoadCube((LaboratoryCubeType)progress.AvailableBonusRewardValue);
+        if (!docBotInstance.ItemHolder.TryPresentBonusItem(prefab, out GameObject item)) {
+            Debug.LogWarning(
+                $"DocBot could not hold out its {progress.AvailableBonusRewardKind} reward: it goes to the laboratory.",
+                this);
+            progress.TryClaimAvailableBonusReward();
+            return;
+        }
+
+        item.AddComponent<LaboratoryBonusReward>().Configure(progress, docBotInstance.ItemHolder);
+        Debug.Log($"[Laboratory] DocBot holds out a {progress.AvailableBonusRewardKind} ({item.name}).", this);
+    }
+
+    /// <summary>
+    /// Drops the laboratory's Junk and owned cartridges from the spawn-room chute, after the cubes.
+    /// </summary>
+    private System.Collections.IEnumerator DropCollectedItems() {
+        LaboratoryCollectedCubeSpawner chute = FindSpawnRoomChute();
+        if (chute == null) {
+            yield break;
+        }
+
+        var prefabs = new System.Collections.Generic.List<GameObject>();
+        for (int variant = 1; variant <= LaboratoryProgress.JunkVariantCount; variant++) {
+            int count = progress.GetStoredJunkCount((JunkVariant)variant);
+            GameObject junk = count > 0 ? LaboratoryItemPrefabs.LoadJunk((JunkVariant)variant) : null;
+            for (int i = 0; junk != null && i < count; i++) {
+                prefabs.Add(junk);
+            }
+        }
+
+        foreach (ModificationId cartridge in progress.GetOwnedCartridges()) {
+            GameObject prefab = LaboratoryItemPrefabs.LoadCartridge(cartridge);
+            if (prefab != null) {
+                prefabs.Add(prefab);
+            }
+        }
+
+        if (prefabs.Count == 0) {
+            yield break;
+        }
+
+        // Let the cubes fall first.
+        while (chute != null && chute.IsSpawning) {
+            yield return null;
+        }
+
+        foreach (GameObject prefab in prefabs) {
+            if (chute == null) {
+                yield break;
+            }
+
+            chute.DropItem(prefab);
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        Debug.Log($"[Laboratory] {prefabs.Count} Junk/cartridge(s) dropped from the spawn-room chute.", this);
+    }
+
+    private LaboratoryCollectedCubeSpawner FindSpawnRoomChute() {
+        if (collectedCubeSpawner != null && collectedCubeSpawner.Role == LaboratoryCubeSpawnerRole.SpawnRoom) {
+            return collectedCubeSpawner;
+        }
+
+        foreach (LaboratoryCollectedCubeSpawner spawner in FindObjectsByType<LaboratoryCollectedCubeSpawner>(
+            FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID)) {
+            if (spawner.Role == LaboratoryCubeSpawnerRole.SpawnRoom) {
+                return spawner;
+            }
+        }
+
+        return collectedCubeSpawner;
     }
 
     private void PresentCollectedCubes() {

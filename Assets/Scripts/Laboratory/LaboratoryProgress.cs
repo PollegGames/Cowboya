@@ -17,7 +17,9 @@ public enum LaboratoryVisitOutcome {
     Survived = 1,
     WhiteCubeScheduled = 2,
     ScientistDied = 3,
-    JunkReturnedAfterScientistDeath = 4
+    JunkReturnedAfterScientistDeath = 4,
+    /// <summary>DocBot will hold a colored cube or a cartridge at the next visit.</summary>
+    BonusRewardScheduled = 5
 }
 
 /// <summary>
@@ -73,8 +75,176 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     [Header("Colored-Cube Machine")]
     // Cubes stored in the colored-cube machine and not applied yet, indexed by LaboratoryCubeType.
     [SerializeField] private int[] colorMachineCounts = new int[LaboratoryCubeTypeCount];
+    [Header("Scientist Rewards")]
+    // Junk given to DocBot since the run started (Play): lowers the chances of the best rewards.
+    [SerializeField] private int scientistGiftCount;
+    [SerializeField] private ScientistRewardKind pendingBonusRewardKind;
+    [SerializeField] private int pendingBonusRewardValue;
+    [SerializeField] private ScientistRewardKind availableBonusRewardKind;
+    [SerializeField] private int availableBonusRewardValue;
+
+    [Header("Collected Items")]
+    // Junk stored by the level cube collector, dropped in the laboratory at the next visit.
+    [SerializeField] private int[] incomingJunkCounts = new int[JunkVariantCount];
+    // Cartridges the run owns (ModificationId values): dropped in the laboratory at every visit.
+    [SerializeField] private System.Collections.Generic.List<int> ownedCartridges =
+        new System.Collections.Generic.List<int>();
+
     private bool hasRoomUnlockedAtLastFinalize;
     private LaboratoryRoomId roomUnlockedAtLastFinalize;
+
+    /// <summary>Test hook: returns rolls in [0, 1) for DocBot's reward. Null uses UnityEngine.Random.</summary>
+    [NonSerialized] public Func<float> RewardRoll;
+
+    /// <summary>Cartridges that can only be found (in levels or from DocBot), not given at the start.</summary>
+    public static readonly ModificationId[] FindableCartridges = { ModificationId.Wheels, ModificationId.Boxing };
+
+    public int ScientistGiftCount => scientistGiftCount;
+    public ScientistRewardKind PendingBonusRewardKind => pendingBonusRewardKind;
+    public ScientistRewardKind AvailableBonusRewardKind => availableBonusRewardKind;
+    public int AvailableBonusRewardValue => availableBonusRewardValue;
+
+    /// <summary>Whether the run owns this cartridge (collected in a level or received from DocBot).</summary>
+    public bool OwnsCartridge(ModificationId modification) {
+        return ownedCartridges != null && ownedCartridges.Contains((int)modification);
+    }
+
+    /// <summary>Owned cartridges, in the order they were obtained.</summary>
+    public ModificationId[] GetOwnedCartridges() {
+        if (ownedCartridges == null) {
+            return Array.Empty<ModificationId>();
+        }
+
+        var result = new ModificationId[ownedCartridges.Count];
+        for (int i = 0; i < result.Length; i++) {
+            result[i] = (ModificationId)ownedCartridges[i];
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Findable cartridges the run neither owns nor is about to receive from DocBot: the ones levels
+    /// may still place.
+    /// </summary>
+    public System.Collections.Generic.List<ModificationId> GetMissingCartridges() {
+        var missing = new System.Collections.Generic.List<ModificationId>();
+        foreach (ModificationId modification in FindableCartridges) {
+            bool promised = (pendingBonusRewardKind == ScientistRewardKind.Cartridge
+                    && pendingBonusRewardValue == (int)modification)
+                || (availableBonusRewardKind == ScientistRewardKind.Cartridge
+                    && availableBonusRewardValue == (int)modification);
+            if (!OwnsCartridge(modification) && !promised) {
+                missing.Add(modification);
+            }
+        }
+
+        return missing;
+    }
+
+    /// <summary>Adds a findable cartridge to the run. False for Normal/Sample or one already owned.</summary>
+    public bool TryAddOwnedCartridge(ModificationId modification) {
+        if (Array.IndexOf(FindableCartridges, modification) < 0 || OwnsCartridge(modification)) {
+            return false;
+        }
+
+        ownedCartridges ??= new System.Collections.Generic.List<int>();
+        ownedCartridges.Add((int)modification);
+        return true;
+    }
+
+    /// <summary>Stores one Junk taken by the level cube collector; it appears at the next laboratory visit.</summary>
+    public bool TryStoreIncomingJunk(JunkVariant variant) {
+        EnsureIncomingJunkCounts();
+        int index = GetJunkIndex(variant);
+        if (index < 0) {
+            return false;
+        }
+
+        incomingJunkCounts[index] = SaturatingAdd(incomingJunkCounts[index], 1);
+        return true;
+    }
+
+    /// <summary>Junk of this variant waiting for the next visit.</summary>
+    public int GetIncomingJunkCount(JunkVariant variant) {
+        EnsureIncomingJunkCounts();
+        int index = GetJunkIndex(variant);
+        return index >= 0 ? incomingJunkCounts[index] : 0;
+    }
+
+    /// <summary>
+    /// The player took DocBot's colored cube or cartridge: it joins the laboratory's free cubes or the
+    /// owned cartridges.
+    /// </summary>
+    public bool TryClaimAvailableBonusReward() {
+        SanitizeState();
+        if (!hasActiveVisit || availableBonusRewardKind == ScientistRewardKind.None) {
+            return false;
+        }
+
+        bool stored = StoreBonusReward(availableBonusRewardKind, availableBonusRewardValue);
+        availableBonusRewardKind = ScientistRewardKind.None;
+        availableBonusRewardValue = 0;
+        return stored;
+    }
+
+    private bool StoreBonusReward(ScientistRewardKind kind, int value) {
+        if (kind == ScientistRewardKind.ColoredCube) {
+            int index = GetCubeIndex((LaboratoryCubeType)value);
+            if (index < 0 || value == (int)LaboratoryCubeType.White) {
+                return false;
+            }
+
+            laboratoryFreeCubeCounts[index] = SaturatingAdd(laboratoryFreeCubeCounts[index], 1);
+            return true;
+        }
+
+        if (kind == ScientistRewardKind.Cartridge) {
+            return TryAddOwnedCartridge((ModificationId)value);
+        }
+
+        return false;
+    }
+
+    private float NextRewardRoll() {
+        float roll = RewardRoll != null ? RewardRoll() : UnityEngine.Random.value;
+        return Mathf.Clamp(roll, 0f, 0.9999f);
+    }
+
+    /// <summary>Rolls DocBot's reward for the Junk accepted this visit and schedules it for the next visit.</summary>
+    private LaboratoryVisitOutcome ScheduleScientistReward() {
+        System.Collections.Generic.List<ModificationId> missing = GetMissingCartridges();
+        ScientistRewardKind kind = ScientistRewardOdds.Pick(scientistGiftCount, missing.Count > 0, NextRewardRoll());
+        scientistGiftCount = SaturatingAdd(scientistGiftCount, 1);
+
+        if (kind == ScientistRewardKind.WhiteCube) {
+            whiteCubeCountPendingForNextVisit = SaturatingAdd(whiteCubeCountPendingForNextVisit, 1);
+            return LaboratoryVisitOutcome.WhiteCubeScheduled;
+        }
+
+        if (pendingBonusRewardKind != ScientistRewardKind.None) {
+            // One bonus at a time: an earlier one still waiting goes straight to the laboratory.
+            StoreBonusReward(pendingBonusRewardKind, pendingBonusRewardValue);
+        }
+
+        if (kind == ScientistRewardKind.Cartridge) {
+            int pick = Mathf.Min(missing.Count - 1, Mathf.FloorToInt(NextRewardRoll() * missing.Count));
+            pendingBonusRewardKind = ScientistRewardKind.Cartridge;
+            pendingBonusRewardValue = (int)missing[pick];
+        }
+        else {
+            // MaxHealth, MaxEnergy, EnergyRecharge or AttackDamage.
+            int colored = 1 + Mathf.Min(3, Mathf.FloorToInt(NextRewardRoll() * 4f));
+            pendingBonusRewardKind = ScientistRewardKind.ColoredCube;
+            pendingBonusRewardValue = colored;
+        }
+
+        return LaboratoryVisitOutcome.BonusRewardScheduled;
+    }
+
+    private void EnsureIncomingJunkCounts() {
+        incomingJunkCounts = EnsureCountArray(incomingJunkCounts, JunkVariantCount);
+    }
 
     public int SchemaVersion => schemaVersion;
 
@@ -141,6 +311,26 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
             incomingCubeCounts[i] = 0;
         }
 
+        // Junk brought by the level cube collector joins the laboratory's junk.
+        EnsureIncomingJunkCounts();
+        EnsureStoredJunkCounts();
+        for (int i = 0; i < JunkVariantCount; i++) {
+            storedJunkCounts[i] = SaturatingAdd(storedJunkCounts[i], incomingJunkCounts[i]);
+            incomingJunkCounts[i] = 0;
+        }
+
+        if (pendingBonusRewardKind != ScientistRewardKind.None) {
+            if (availableBonusRewardKind != ScientistRewardKind.None) {
+                // DocBot's previous offer was never taken: it goes to the laboratory.
+                StoreBonusReward(availableBonusRewardKind, availableBonusRewardValue);
+            }
+
+            availableBonusRewardKind = pendingBonusRewardKind;
+            availableBonusRewardValue = pendingBonusRewardValue;
+            pendingBonusRewardKind = ScientistRewardKind.None;
+            pendingBonusRewardValue = 0;
+        }
+
         hasActiveVisit = true;
         activeVisitId = visitId;
         currentVisitDisposition = nextVisitDisposition;
@@ -165,6 +355,8 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
 
         acceptedJunkThisVisit = true;
         acceptedJunkVariant = variant;
+        // The Junk dropped in the laboratory comes from storage; giving it uses it up.
+        TryTakeStoredJunk(variant);
         return true;
     }
 
@@ -211,10 +403,7 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
         else {
             nextVisitDisposition = LaboratoryScientistDisposition.Work;
             if (acceptedJunkThisVisit) {
-                whiteCubeCountPendingForNextVisit = SaturatingAdd(
-                    whiteCubeCountPendingForNextVisit,
-                    1);
-                outcome = LaboratoryVisitOutcome.WhiteCubeScheduled;
+                outcome = ScheduleScientistReward();
             }
             else {
                 outcome = LaboratoryVisitOutcome.Survived;
@@ -516,6 +705,13 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
         whiteCubeMachineBank = 0;
         hasRoomUnlockedAtLastFinalize = false;
         roomUnlockedAtLastFinalize = default;
+        scientistGiftCount = 0;
+        pendingBonusRewardKind = ScientistRewardKind.None;
+        pendingBonusRewardValue = 0;
+        availableBonusRewardKind = ScientistRewardKind.None;
+        availableBonusRewardValue = 0;
+        incomingJunkCounts = new int[JunkVariantCount];
+        ownedCartridges = new System.Collections.Generic.List<int>();
     }
 
     public void OnBeforeSerialize() {
@@ -559,6 +755,9 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     private void SanitizeState() {
         int serializedSchemaVersion = schemaVersion;
         EnsureCubeCounts();
+        EnsureIncomingJunkCounts();
+        ownedCartridges ??= new System.Collections.Generic.List<int>();
+        scientistGiftCount = Math.Max(0, scientistGiftCount);
         if (serializedSchemaVersion < 3 && laboratoryFreeWhiteCubeCount > 0) {
             int whiteIndex = GetCubeIndex(LaboratoryCubeType.White);
             laboratoryFreeCubeCounts[whiteIndex] = SaturatingAdd(
@@ -679,7 +878,7 @@ public sealed class LaboratoryProgress : ISerializationCallbackReceiver {
     private static bool IsValidOutcome(LaboratoryVisitOutcome outcome) {
         int value = (int)outcome;
         return value >= (int)LaboratoryVisitOutcome.None
-            && value <= (int)LaboratoryVisitOutcome.JunkReturnedAfterScientistDeath;
+            && value <= (int)LaboratoryVisitOutcome.BonusRewardScheduled;
     }
 
     private static int SaturatingAdd(int first, int second) {

@@ -40,11 +40,86 @@ public class CubeCollector : MonoBehaviour {
         }
 
         CubePickup pickup = other.GetComponentInParent<CubePickup>();
-        if (pickup == null) {
+        if (pickup != null) {
+            TryCollect(pickup);
             return;
         }
 
-        TryCollect(pickup);
+        JunkPickup junk = other.GetComponentInParent<JunkPickup>();
+        if (junk != null) {
+            TryCollectJunk(junk);
+            return;
+        }
+
+        ModificationCartridge cartridge = other.GetComponentInParent<ModificationCartridge>();
+        if (cartridge != null) {
+            TryCollectCartridge(cartridge);
+        }
+    }
+
+    /// <summary>
+    /// Stores one Junk for the next laboratory visit (it drops from the spawn-room chute there).
+    /// </summary>
+    public bool TryCollectJunk(JunkPickup junk) {
+        LaboratoryProgress progress = RunProgressManager.Instance != null
+            ? RunProgressManager.Instance.LaboratoryProgress
+            : null;
+        if (junk == null || progress == null || junk.IsGrabLocked || !committedCubeIds.Add(junk.GetInstanceID())) {
+            return false;
+        }
+
+        if (!progress.TryStoreIncomingJunk(junk.Variant)) {
+            committedCubeIds.Remove(junk.GetInstanceID());
+            return false;
+        }
+
+        ReleaseFromHand(junk.gameObject);
+        DisableInteractions(junk.gameObject);
+        Debug.Log($"[{nameof(CubeCollector)}] Stored one {junk.Variant} for the laboratory.", this);
+        DestroyCollectedCube(junk.gameObject);
+        return true;
+    }
+
+    /// <summary>
+    /// Adds a findable cartridge (Wheels, Boxing) to the run: it drops in the laboratory at every visit.
+    /// </summary>
+    public bool TryCollectCartridge(ModificationCartridge cartridge) {
+        LaboratoryProgress progress = RunProgressManager.Instance != null
+            ? RunProgressManager.Instance.LaboratoryProgress
+            : null;
+        if (cartridge == null || progress == null || cartridge.IsPlugged
+            || !committedCubeIds.Add(cartridge.GetInstanceID())) {
+            return false;
+        }
+
+        if (!progress.TryAddOwnedCartridge(cartridge.Modification)) {
+            committedCubeIds.Remove(cartridge.GetInstanceID());
+            return false;
+        }
+
+        ReleaseFromHand(cartridge.gameObject);
+        DisableInteractions(cartridge.gameObject);
+        Debug.Log($"[{nameof(CubeCollector)}] Cartridge {cartridge.Modification} added to the run.", this);
+        DestroyCollectedCube(cartridge.gameObject);
+        return true;
+    }
+
+    private static void ReleaseFromHand(GameObject item) {
+        CowboyGrabController holder = item.GetComponentInParent<CowboyGrabController>();
+        if (holder != null) {
+            IGrabbable grabbable = item.GetComponent<IGrabbable>();
+            if (grabbable != null) {
+                holder.TryDetachHeldObject(grabbable);
+            }
+        }
+    }
+
+    private static void DisableInteractions(GameObject item) {
+        foreach (Collider2D itemCollider in item.GetComponentsInChildren<Collider2D>(true)) {
+            if (itemCollider != null) {
+                itemCollider.enabled = false;
+            }
+        }
     }
 
     /// <summary>

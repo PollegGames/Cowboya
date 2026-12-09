@@ -34,7 +34,53 @@ public sealed class DocBotItemHolder : MonoBehaviour {
     /// Returns whether the requested hand currently owns no laboratory item.
     /// </summary>
     public bool IsHandFree(DocBotHand hand) {
-        return heldJunkHand != hand && whiteCubeHand != hand;
+        return heldJunkHand != hand && whiteCubeHand != hand && bonusItemHand != hand;
+    }
+
+    private GameObject bonusItem;
+    private DocBotHand? bonusItemHand;
+
+    /// <summary>The colored cube or cartridge DocBot holds out, until the player takes it.</summary>
+    public GameObject BonusItem => bonusItem;
+
+    /// <summary>
+    /// Creates DocBot's bonus reward (a colored cube or a cartridge) in a free hand. The item's own grab
+    /// follows the hand; <see cref="NotifyBonusItemTaken"/> frees the hand once the player takes it.
+    /// </summary>
+    public bool TryPresentBonusItem(GameObject prefab, out GameObject instance) {
+        instance = null;
+        if (prefab == null || bonusItem != null) {
+            return false;
+        }
+
+        Vector3 preferredPosition = leftHandAnchor != null ? leftHandAnchor.position : transform.position;
+        if (!TryGetClosestFreeHand(preferredPosition, out DocBotHand hand)) {
+            return false;
+        }
+
+        Transform anchor = GetAnchor(hand);
+        instance = Instantiate(prefab, anchor.position, Quaternion.identity);
+        instance.name = "DocBot_" + prefab.name;
+        EnsureCollectorCargoExclusion(instance);
+
+        if (instance.TryGetComponent(out CubePickup cube)) {
+            cube.OnGrab(anchor);
+        }
+        else if (instance.TryGetComponent(out ModificationCartridge cartridge)) {
+            cartridge.OnGrab(anchor);
+        }
+
+        bonusItem = instance;
+        bonusItemHand = hand;
+        return true;
+    }
+
+    /// <summary>The player took the bonus item: DocBot's hand is free again.</summary>
+    public void NotifyBonusItemTaken(GameObject item) {
+        if (item != null && item == bonusItem) {
+            bonusItem = null;
+            bonusItemHand = null;
+        }
     }
 
     /// <summary>
@@ -133,6 +179,17 @@ public sealed class DocBotItemHolder : MonoBehaviour {
         if (presentedWhiteCube != null && whiteCubeHand.HasValue) {
             presentedWhiteCube.OnRelease(Vector2.zero);
             whiteCubeHand = null;
+        }
+
+        if (bonusItem != null && bonusItemHand.HasValue) {
+            if (bonusItem.TryGetComponent(out CubePickup cube)) {
+                cube.OnRelease(Vector2.zero);
+            }
+            else if (bonusItem.TryGetComponent(out ModificationCartridge cartridge)) {
+                cartridge.OnRelease(Vector2.zero);
+            }
+
+            bonusItemHand = null;
         }
     }
 

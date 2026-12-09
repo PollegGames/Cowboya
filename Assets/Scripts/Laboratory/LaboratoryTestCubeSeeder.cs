@@ -100,6 +100,12 @@ public sealed class LaboratoryTestCubeSeeder : MonoBehaviour {
                 continue;
             }
 
+            // A cartridge the run owns already drops from the chute.
+            RunProgressManager run = RunProgressManager.Instance;
+            if (run != null && run.LaboratoryProgress.OwnsCartridge(prefab.Modification)) {
+                continue;
+            }
+
             ModificationCartridge cartridge = Instantiate(prefab, room);
             cartridge.name = prefab.name;
             cartridge.transform.localPosition = sample.transform.localPosition + new Vector3(offsetX, 0f, 0f);

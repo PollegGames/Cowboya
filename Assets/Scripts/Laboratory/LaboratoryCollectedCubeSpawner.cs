@@ -254,6 +254,32 @@ public sealed class LaboratoryCollectedCubeSpawner : MonoBehaviour {
         return fallback;
     }
 
+    /// <summary>
+    /// Drops one non-cube item (Junk, cartridge) from this chute, as a loose physics object.
+    /// </summary>
+    public GameObject DropItem(GameObject prefab) {
+        if (prefab == null) {
+            return null;
+        }
+
+        GameObject item = Instantiate(prefab, ComputeDropPosition(), prefab.transform.rotation, spawnedCubeParent);
+        item.name = prefab.name;
+        TargetJoint2D targetJoint = item.GetComponent<TargetJoint2D>();
+        if (targetJoint != null) {
+            targetJoint.enabled = false;
+        }
+
+        Rigidbody2D body = item.GetComponent<Rigidbody2D>();
+        if (body != null) {
+            body.bodyType = RigidbodyType2D.Dynamic;
+            body.simulated = true;
+            body.linearVelocity = Vector2.zero;
+            body.WakeUp();
+        }
+
+        return item;
+    }
+
     private Vector3 ComputeDropPosition() {
         Transform origin = spawnOrigin != null ? spawnOrigin : transform;
         Vector3 position = origin.position;

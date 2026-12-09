@@ -111,6 +111,7 @@ public class LaboratoryProgressTests {
     [Test]
     public void LaboratoryFreeSnapshot_IsDefensiveAndExcludesDocBotPendingAndAvailableCubes() {
         var progress = new LaboratoryProgress();
+        progress.RewardRoll = () => 0f;
         progress.TryBeginVisit(1);
         progress.TryAcceptJunk(JunkVariant.Junk1);
         progress.TryFinalizeVisit();
@@ -193,6 +194,7 @@ public class LaboratoryProgressTests {
     [Test]
     public void SurvivingWithJunk_SchedulesCubeOnlyForNextVisit() {
         var progress = new LaboratoryProgress();
+        progress.RewardRoll = () => 0f;
         progress.TryBeginVisit(1);
         progress.TryAcceptJunk(JunkVariant.Junk3);
 

@@ -151,6 +151,7 @@ public class DocBotRuntimeTests {
     [Test]
     public void WhiteCubeReward_FirstGrabClaimsLogicalRewardExactlyOnce() {
         LaboratoryProgress progress = new LaboratoryProgress();
+        progress.RewardRoll = () => 0f;
         Assert.IsTrue(progress.TryBeginVisit(0));
         Assert.IsTrue(progress.TryAcceptJunk(JunkVariant.Junk2));
         Assert.IsTrue(progress.TryFinalizeVisit());

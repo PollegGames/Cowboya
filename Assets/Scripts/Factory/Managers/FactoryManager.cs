@@ -91,6 +91,8 @@ public class FactoryManager : MonoBehaviour, IFactoryManager
         this.mapManager.InitializeGrid();
         var rooms = this.mapManager.RegisterFactoryInEachRoom(this, machineWorkerManager, machineSecurityManager, spawningWorkerManager, enemiesSpawner);
         RegisterRooms(rooms);
+        // From level 6, the cartridges the run is missing wait in the spawning, security or boss room.
+        LevelCartridgePlacer.PlaceMissingCartridges(rooms);
 
         if (this.waypointService != null)
             this.waypointService.BuildAllNeighbors(includeUnavailable: true);
